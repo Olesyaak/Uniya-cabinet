@@ -1,0 +1,1904 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>UNIYA • Кабинет консультанта</title>
+
+  <!-- PWA Meta Tags for iPhone & Android Home Screen -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="UNIYA" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0A0A0D" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Supabase JS v2 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            uniya: {
+              red: '#E11D48',
+              crimson: '#DC2626',
+              dark: '#0A0A0D',
+              card: '#14141B',
+              elevated: '#1C1C26'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #0A0A0D;
+      color: #F4F4F6;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+    /* High-contrast alarm pulse for overdue cleaning (distinct from brand red) */
+    @keyframes alarmPulse {
+      0%, 100% {
+        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7), inset 0 0 18px rgba(239, 68, 68, 0.18);
+        border-color: #EF4444;
+      }
+      50% {
+        box-shadow: 0 0 0 10px rgba(249, 115, 22, 0), inset 0 0 24px rgba(249, 115, 22, 0.25);
+        border-color: #F97316;
+      }
+    }
+    .pulse-overdue {
+      animation: alarmPulse 1.5s infinite;
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-8px); }
+      40%, 80% { transform: translateX(8px); }
+    }
+    .animate-shake {
+      animation: shake 0.35s ease-in-out;
+    }
+    .neon-bar-red {
+      box-shadow: 0 0 14px rgba(225, 29, 72, 0.65);
+    }
+    .neon-bar-emerald {
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.55);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    input[type="number"] { -moz-appearance: textfield; }
+  </style>
+</head>
+<body class="min-h-screen bg-[#0A0A0D] text-zinc-100 selection:bg-rose-600/30 selection:text-rose-200">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed top-4 right-4 left-4 sm:left-auto z-50 flex flex-col gap-2 sm:max-w-xs pointer-events-none"></div>
+
+  <!-- Main App Root -->
+  <div id="app-root" class="min-h-screen"></div>
+
+  <!-- Modal: Rule Quiz before Report Save -->
+  <div id="quiz-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+    <div class="bg-[#14141B] border border-rose-600/40 rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-3">
+        <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-rose-600/20 text-rose-300 border border-rose-500/30">
+          📜 Проверка правил UNIYA
+        </span>
+        <button onclick="closeQuizModal()" class="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-zinc-400">✕</button>
+      </div>
+      <div id="quiz-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Edit / Create Reward -->
+  <div id="reward-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+    <div class="bg-[#14141B] border border-rose-600/40 rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="reward-modal-title" class="text-base font-extrabold text-white">Награда</h3>
+        <button onclick="closeRewardModal()" class="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-zinc-400">✕</button>
+      </div>
+      <div id="reward-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Change PIN / Karma (Admin) -->
+  <div id="staff-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+    <div class="bg-[#14141B] border border-rose-600/40 rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="staff-modal-title" class="text-base font-extrabold text-white">Управление</h3>
+        <button onclick="closeStaffModal()" class="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-zinc-400">✕</button>
+      </div>
+      <div id="staff-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Confirm Dialog (no window.confirm) -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+    <div class="bg-[#14141B] border border-red-500/40 rounded-3xl max-w-sm w-full p-6 shadow-2xl">
+      <h3 id="confirm-title" class="text-base font-extrabold text-white mb-2">Подтверждение</h3>
+      <p id="confirm-text" class="text-sm text-zinc-300 mb-5"></p>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-zinc-300 bg-white/5 hover:bg-white/10">Отмена</button>
+        <button id="confirm-ok-btn" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-red-600 hover:bg-red-500">Подтвердить</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // SUPABASE CONFIGURATION
+    // Вставьте ваши ключи из Supabase (Settings -> API), чтобы включить облачную базу.
+    // Если оставить пустыми — приложение автоматически работает в Демо-режиме (localStorage).
+    // =========================================================================
+    const SUPABASE_URL = '';
+    const SUPABASE_ANON_KEY = '';
+
+    const IS_SUPABASE = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase);
+    const sb = IS_SUPABASE ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+    const STORAGE_KEY = 'uniya_pwa_red_state_v2';
+
+    // =========================================================================
+    // CONSTANTS & RANKS
+    // =========================================================================
+    const LEVELS = [
+      { level: 1, title: 'Новичок', minXp: 0, badge: '🌱' },
+      { level: 2, title: 'Хранитель полок', minXp: 500, badge: '🛡️' },
+      { level: 3, title: 'Мастер консультаций', minXp: 1500, badge: '✨' },
+      { level: 4, title: 'Охотник за чеками', minXp: 3500, badge: '🎯' },
+      { level: 5, title: 'Сэнсэй UNIYA', minXp: 7000, badge: '🦊' }
+    ];
+
+    const HOUR_SLOTS = [
+      '10:00–11:00', '11:00–12:00', '12:00–13:00', '13:00–14:00',
+      '14:00–15:00', '15:00–16:00', '16:00–17:00', '17:00–18:00',
+      '18:00–19:00', '19:00–20:00', '20:00–21:00'
+    ];
+
+    const AVATARS = ['🦊', '⚡', '🌸', '🐉', '🎮', '🌟', '🐱', '🔥'];
+
+    // =========================================================================
+    // APPLICATION STATE
+    // =========================================================================
+    const state = {
+      data: {
+        employees: [],
+        reports: [],
+        cleaning_tasks: [],
+        rewards: [],
+        rules: []
+      },
+      sessionUserId: null,
+      loginTargetId: null,
+      pinBuffer: '',
+      pinError: false,
+      showDemoHints: false,
+      consultantTab: 'profile', // 'profile' | 'report' | 'cleaning' | 'rewards'
+      adminTab: 'pulse', // 'pulse' | 'team' | 'cleaning' | 'rewards_rules'
+      adminFilterEmp: 'all',
+      pendingReport: null,
+      activeQuiz: null,
+      reportForm: {
+        hour_slot: getCurrentHourSlot(),
+        people: 60,
+        staff_count: 2,
+        consults: 22,
+        flyers: 30,
+        cards_offered: 8,
+        cards_issued: 3,
+        personal_sales: 6,
+        personal_revenue: 8400,
+        total_checks: 16,
+        checks_500: 11
+      }
+    };
+
+    function getCurrentHourSlot() {
+      const h = new Date().getHours();
+      if (h >= 10 && h <= 20) return `${h}:00–${h + 1}:00`;
+      return '13:00–14:00';
+    }
+
+    // =========================================================================
+    // DEMO SEED DATA
+    // =========================================================================
+    function createDemoSeed() {
+      const now = Date.now();
+      return {
+        employees: [
+          { id: 'admin_1', name: 'Руководитель', pin: '0000', role: 'admin', avatar: '👑', xp: 9999, karma: 100, base_revenue: 0, archived: false },
+          { id: 'emp_1', name: 'Ангелина', pin: '1111', role: 'consultant', avatar: '🦊', xp: 2240, karma: 86, base_revenue: 158000, archived: false },
+          { id: 'emp_2', name: 'Даниил', pin: '2222', role: 'consultant', avatar: '⚡', xp: 4180, karma: 91, base_revenue: 214000, archived: false },
+          { id: 'emp_3', name: 'Алина', pin: '3333', role: 'consultant', avatar: '🌸', xp: 920, karma: 72, base_revenue: 109000, archived: false },
+          { id: 'emp_4', name: 'Максим', pin: '4444', role: 'consultant', avatar: '🐉', xp: 7120, karma: 84, base_revenue: 242000, archived: false }
+        ],
+        reports: [
+          {
+            id: 'rep_1', employee_id: 'emp_1', employee_name: 'Ангелина', created_at: new Date(now - 7200000).toISOString(),
+            hour_slot: '11:00–12:00', people: 50, staff_count: 2, consults: 19, flyers: 25,
+            cards_offered: 6, cards_issued: 2, personal_sales: 5, personal_revenue: 7200,
+            total_checks: 14, checks_500: 10, norm_consults: 17.5, norm_flyers: 25,
+            efficiency: 26.3, card_conv: 33.3, kpd_total: 28.0, kpd_500: 20.0, xp_earned: 110
+          },
+          {
+            id: 'rep_2', employee_id: 'emp_2', employee_name: 'Даниил', created_at: new Date(now - 3600000).toISOString(),
+            hour_slot: '12:00–13:00', people: 68, staff_count: 2, consults: 25, flyers: 34,
+            cards_offered: 10, cards_issued: 4, personal_sales: 8, personal_revenue: 12600,
+            total_checks: 21, checks_500: 16, norm_consults: 23.8, norm_flyers: 34,
+            efficiency: 32.0, card_conv: 40.0, kpd_total: 30.9, kpd_500: 23.5, xp_earned: 185
+          },
+          {
+            id: 'rep_3', employee_id: 'emp_3', employee_name: 'Алина', created_at: new Date(now - 3400000).toISOString(),
+            hour_slot: '12:00–13:00', people: 68, staff_count: 2, consults: 16, flyers: 21,
+            cards_offered: 5, cards_issued: 1, personal_sales: 3, personal_revenue: 3400,
+            total_checks: 21, checks_500: 16, norm_consults: 23.8, norm_flyers: 34,
+            efficiency: 18.8, card_conv: 20.0, kpd_total: 30.9, kpd_500: 23.5, xp_earned: 55
+          }
+        ],
+        cleaning_tasks: [
+          { id: 'cl_1', employee_id: 'emp_1', employee_name: 'Ангелина', zone: 'Шкафы № 1–4 (Фигурки и акрил)', deadline: new Date(now - 14 * 60000).toISOString(), completed: false, completed_at: null, overdue_at_done: false },
+          { id: 'cl_2', employee_id: 'emp_1', employee_name: 'Ангелина', zone: 'Шкафы № 7–9 (Карты и бустеры)', deadline: new Date(now + 19 * 60000).toISOString(), completed: false, completed_at: null, overdue_at_done: false },
+          { id: 'cl_3', employee_id: 'emp_1', employee_name: 'Ангелина', zone: 'Шкаф № 12 + Кассовая зона', deadline: new Date(now + 140 * 60000).toISOString(), completed: false, completed_at: null, overdue_at_done: false },
+          { id: 'cl_4', employee_id: 'emp_2', employee_name: 'Даниил', zone: 'Шкафы № 5–6 (Плюшевые игрушки)', deadline: new Date(now + 95 * 60000).toISOString(), completed: true, completed_at: new Date(now - 1800000).toISOString(), overdue_at_done: false },
+          { id: 'cl_5', employee_id: 'emp_3', employee_name: 'Алина', zone: 'Шкафы № 10–11 (Азиатские сладости)', deadline: new Date(now - 22 * 60000).toISOString(), completed: false, completed_at: null, overdue_at_done: false }
+        ],
+        rewards: [
+          { id: 'rw_1', title: '+5% к премии за месяц', description: 'Денежная премия за высокий результат и дисциплину.', type: 'money', active: true, min_revenue: 200000, min_karma: 75, min_level: 3 },
+          { id: 'rw_2', title: 'Товар UNIYA до 1 000 ₽ в подарок', description: 'Любой мерч, фигурка или сладости из зала бесплатно.', type: 'money', active: true, min_revenue: 160000, min_karma: 75, min_level: 2 },
+          { id: 'rw_3', title: 'Приоритетный выбор выходных', description: 'Право первым выбрать желаемые выходные на следующий месяц.', type: 'perk', active: true, min_revenue: 0, min_karma: 80, min_level: 1 },
+          { id: 'rw_4', title: 'Любимый кофе за счёт магазина', description: 'Приятный перерыв в любую смену этой недели.', type: 'perk', active: true, min_revenue: 0, min_karma: 70, min_level: 1 }
+        ],
+        rules: [
+          {
+            id: 'rl_1', category: 'Консультация', title: 'Правило первых 30 секунд',
+            thesis: 'Гостя приветствуем улыбкой сразу, но с вопросом подходим через 20–30 секунд, когда он осмотрится. Начинаем с открытого вопроса про любимый фандом или повод покупки.',
+            question: 'Как лучше начать диалог с гостем у полки с фигурками?',
+            options: [
+              '«Подсказать что-то по этому аниме или присматриваете в подарок?»',
+              'Сразу на входе крикнуть: «Вам помочь?»',
+              'Ждать за кассой, пока гость сам подойдёт'
+            ],
+            correct_index: 0
+          },
+          {
+            id: 'rl_2', category: 'Карта лояльности', title: 'Выгода карты UNIYA',
+            thesis: 'Предлагаем карту каждому гостю через выгоду: кэшбэк баллами с первой покупки, закрытые акции и подарок ко дню рождения. Оформление занимает 20 секунд.',
+            question: 'Какая фраза при предложении карты работает лучше всего?',
+            options: [
+              '«Карты нет? Ну и ладно.»',
+              '«Оформим карту за 20 секунд — с этой покупки сразу начислим бонусы!»',
+              'Предлагать карту только при чеке от 2 000 ₽'
+            ],
+            correct_index: 1
+          },
+          {
+            id: 'rl_3', category: 'Возражения', title: '«Я просто смотрю»',
+            thesis: 'На «Я просто смотрю» не давим и не обижаемся. Улыбаемся, соглашаемся и оставляем короткий «крючок» — упоминаем свежую новинку рядом.',
+            question: 'Как правильно ответить на «Я просто смотрю»?',
+            options: [
+              '«Конечно, осматривайтесь! Справа как раз свежий завоз по Клинкам — если что, я рядом.»',
+              'Молча развернуться и уйти',
+              'Настаивать: «Но у нас сегодня акция, давайте подберём!»'
+            ],
+            correct_index: 0
+          },
+          {
+            id: 'rl_4', category: 'Стандарты зала', title: 'Чистота шкафов и ценники',
+            thesis: 'Перед закрытием зоны уборки проверяем три вещи: отсутствие пыли, ровный фейсинг товаров лицом к гостю и наличие актуальных ценников.',
+            question: 'Что нужно проверить перед тем, как поставить галочку уборки?',
+            options: [
+              'Только протереть стекло снаружи',
+              'Пыль, ровный фейсинг товаров и все ценники',
+              'Просто убрать пустые коробки'
+            ],
+            correct_index: 1
+          }
+        ]
+      };
+    }
+
+    // =========================================================================
+    // DATA LAYER (Supabase + localStorage Fallback)
+    // =========================================================================
+    async function loadData() {
+      if (IS_SUPABASE) {
+        try {
+          const [emp, rep, cl, rw, rl] = await Promise.all([
+            sb.from('employees').select('*').order('name'),
+            sb.from('reports').select('*').order('created_at', { ascending: false }),
+            sb.from('cleaning_tasks').select('*').order('deadline', { ascending: true }),
+            sb.from('rewards').select('*').order('min_revenue', { ascending: false }),
+            sb.from('rules').select('*')
+          ]);
+          if (emp.error) throw emp.error;
+          state.data.employees = emp.data || [];
+          state.data.reports = rep.data || [];
+          state.data.cleaning_tasks = cl.data || [];
+          state.data.rewards = rw.data || [];
+          state.data.rules = rl.data || [];
+        } catch (err) {
+          console.error('Supabase load error:', err);
+          showToast('Ошибка загрузки Supabase. Проверьте таблицы.', 'error');
+        }
+      } else {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          try {
+            state.data = JSON.parse(raw);
+          } catch {
+            state.data = createDemoSeed();
+            persistLocal();
+          }
+        } else {
+          state.data = createDemoSeed();
+          persistLocal();
+        }
+      }
+      renderApp();
+    }
+
+    function persistLocal() {
+      if (!IS_SUPABASE) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
+      }
+    }
+
+    async function dbUpsert(table, record) {
+      if (IS_SUPABASE) {
+        const { error } = await sb.from(table).upsert(record);
+        if (error) {
+          console.error(error);
+          showToast('Ошибка сохранения в Supabase', 'error');
+          return false;
+        }
+      }
+      const list = state.data[table];
+      const idx = list.findIndex(x => x.id === record.id);
+      if (idx >= 0) list[idx] = record;
+      else list.unshift(record);
+      persistLocal();
+      return true;
+    }
+
+    async function dbUpdate(table, id, patch) {
+      if (IS_SUPABASE) {
+        const { error } = await sb.from(table).update(patch).eq('id', id);
+        if (error) {
+          console.error(error);
+          showToast('Ошибка обновления в Supabase', 'error');
+          return false;
+        }
+      }
+      const item = state.data[table].find(x => x.id === id);
+      if (item) Object.assign(item, patch);
+      persistLocal();
+      return true;
+    }
+
+    async function dbDelete(table, id) {
+      if (IS_SUPABASE) {
+        const { error } = await sb.from(table).delete().eq('id', id);
+        if (error) {
+          console.error(error);
+          showToast('Ошибка удаления в Supabase', 'error');
+          return false;
+        }
+      }
+      state.data[table] = state.data[table].filter(x => x.id !== id);
+      persistLocal();
+      return true;
+    }
+
+    // =========================================================================
+    // METRICS, ACHIEVEMENTS & HELPERS
+    // =========================================================================
+    function getLevelInfo(xp) {
+      let cur = LEVELS[0], next = LEVELS[1];
+      for (let i = 0; i < LEVELS.length; i++) {
+        if (xp >= LEVELS[i].minXp) {
+          cur = LEVELS[i];
+          next = LEVELS[i + 1] || null;
+        }
+      }
+      const pct = next ? Math.min(100, Math.round(((xp - cur.minXp) / (next.minXp - cur.minXp)) * 100)) : 100;
+      return { ...cur, next, pct };
+    }
+
+    function getEmployeeAchievements(emp, stats) {
+      const hasSniper = stats.reports.some(r => Number(r.efficiency) >= 30);
+      const totalCards = stats.reports.reduce((s, r) => s + (Number(r.cards_issued) || 0), 0);
+      const cleanOnTime = state.data.cleaning_tasks.some(c => c.employee_id === emp.id && c.completed && !c.overdue_at_done);
+      return [
+        { icon: '🎯', title: 'Снайпер', desc: 'Эфф. продаж ≥ 30%', unlocked: hasSniper },
+        { icon: '💳', title: 'Магнит карт', desc: 'Оформлено 3+ карт', unlocked: totalCards >= 3 },
+        { icon: '✨', title: 'Зелёная карма', desc: 'Карма 80 и выше', unlocked: emp.karma >= 80 },
+        { icon: '🧹', title: 'Чистота — сила', desc: 'Уборка без просрочки', unlocked: cleanOnTime },
+        { icon: '🔥', title: 'Босс выручки', desc: 'Выручка ≥ 200 000 ₽', unlocked: stats.monthRevenue >= 200000 }
+      ];
+    }
+
+    function calcMetrics(f) {
+      const people = Math.max(0, Number(f.people) || 0);
+      const staff = Math.max(1, Number(f.staff_count) || 1);
+      const consults = Math.max(0, Number(f.consults) || 0);
+      const flyers = Math.max(0, Number(f.flyers) || 0);
+      const cards_offered = Math.max(0, Number(f.cards_offered) || 0);
+      const cards_issued = Math.max(0, Number(f.cards_issued) || 0);
+      const personal_sales = Math.max(0, Number(f.personal_sales) || 0);
+      const personal_revenue = Math.max(0, Number(f.personal_revenue) || 0);
+      const total_checks = Math.max(0, Number(f.total_checks) || 0);
+      const checks_500 = Math.max(0, Number(f.checks_500) || 0);
+
+      const norm_consults = Number(((people * 0.7) / staff).toFixed(1));
+      const norm_flyers = Number((people / staff).toFixed(1));
+      const pct_consults = norm_consults > 0 ? Math.round((consults / norm_consults) * 100) : 0;
+      const pct_flyers = norm_flyers > 0 ? Math.round((flyers / norm_flyers) * 100) : 0;
+      const efficiency = consults > 0 ? Number(((personal_sales / consults) * 100).toFixed(1)) : 0;
+      const card_conv = cards_offered > 0 ? Number(((cards_issued / cards_offered) * 100).toFixed(1)) : 0;
+      const kpd_total = people > 0 ? Number(((total_checks / people) * 100).toFixed(1)) : 0;
+      const kpd_500 = people > 0 ? Number(((checks_500 / people) * 100).toFixed(1)) : 0;
+
+      // XP weighted towards real money results: sales, revenue, cards
+      const xp_earned = (personal_sales * 10) + (cards_issued * 15) + Math.floor(personal_revenue / 500) * 5;
+
+      return {
+        norm_consults, norm_flyers, pct_consults, pct_flyers,
+        efficiency, card_conv, kpd_total, kpd_500, xp_earned
+      };
+    }
+
+    function getEmployeeMonthStats(emp) {
+      const reps = state.data.reports.filter(r => r.employee_id === emp.id);
+      const repRev = reps.reduce((s, r) => s + (Number(r.personal_revenue) || 0), 0);
+      const repSales = reps.reduce((s, r) => s + (Number(r.personal_sales) || 0), 0);
+      const todayKey = formatDate(Date.now());
+      const todayReps = reps.filter(r => formatDate(r.created_at) === todayKey);
+      const todayRev = todayReps.reduce((s, r) => s + (Number(r.personal_revenue) || 0), 0);
+      const todaySales = todayReps.reduce((s, r) => s + (Number(r.personal_sales) || 0), 0);
+      const todayAvgEff = todayReps.length
+        ? (todayReps.reduce((s, r) => s + (Number(r.efficiency) || 0), 0) / todayReps.length).toFixed(1)
+        : 0;
+
+      return {
+        monthRevenue: (Number(emp.base_revenue) || 0) + repRev,
+        monthSales: repSales,
+        todayRev,
+        todaySales,
+        todayAvgEff,
+        reports: reps
+      };
+    }
+
+    function getCleaningStatus(task) {
+      if (task.completed) {
+        return { key: 'done', label: task.overdue_at_done ? 'Выполнено с опозданием' : 'Выполнено вовремя' };
+      }
+      const diffMins = Math.round((new Date(task.deadline).getTime() - Date.now()) / 60000);
+      if (diffMins < 0) return { key: 'overdue', label: `ПРОСРОЧЕНО на ${Math.abs(diffMins)} мин!` };
+      if (diffMins <= 30) return { key: 'soon', label: `Скоро дедлайн • ${diffMins} мин` };
+      const hrs = Math.floor(diffMins / 60);
+      const rem = diffMins % 60;
+      return { key: 'calm', label: hrs > 0 ? `Осталось ${hrs} ч ${rem} мин` : `Осталось ${rem} мин` };
+    }
+
+    function formatRub(n) {
+      return new Intl.NumberFormat('ru-RU').format(Math.round(n || 0)) + ' ₽';
+    }
+    function formatDate(d) {
+      const dt = new Date(d);
+      return `${String(dt.getDate()).padStart(2, '0')}.${String(dt.getMonth() + 1).padStart(2, '0')}.${dt.getFullYear()}`;
+    }
+    function formatTime(d) {
+      const dt = new Date(d);
+      return `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+    }
+    function esc(s) {
+      return String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    // =========================================================================
+    // TOAST & CONFIRM MODAL
+    // =========================================================================
+    function showToast(msg, type = 'success') {
+      const box = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const cls = {
+        success: 'bg-emerald-600 text-white border-emerald-400/40',
+        error: 'bg-red-600 text-white border-red-400/40',
+        warning: 'bg-amber-600 text-white border-amber-400/40',
+        info: 'bg-rose-600 text-white border-rose-400/40'
+      };
+      el.className = `pointer-events-auto px-4 py-3 rounded-2xl text-xs font-bold border shadow-xl transition-all duration-300 ${cls[type] || cls.info}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(-6px)';
+        setTimeout(() => el.remove(), 300);
+      }, 3000);
+    }
+
+    let confirmCallback = null;
+    function openConfirm(title, text, cb) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-text').textContent = text;
+      confirmCallback = cb;
+      const m = document.getElementById('confirm-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+    function closeConfirmModal() {
+      const m = document.getElementById('confirm-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+      confirmCallback = null;
+    }
+    document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+      if (confirmCallback) confirmCallback();
+      closeConfirmModal();
+    });
+
+    // =========================================================================
+    // PIN LOGIN ACTIONS
+    // =========================================================================
+    function selectLoginUser(id) {
+      state.loginTargetId = id;
+      state.pinBuffer = '';
+      state.pinError = false;
+      renderApp();
+    }
+
+    function cancelLoginPin() {
+      state.loginTargetId = null;
+      state.pinBuffer = '';
+      state.pinError = false;
+      renderApp();
+    }
+
+    function pressPinDigit(d) {
+      if (state.pinBuffer.length >= 4) return;
+      state.pinBuffer += String(d);
+      state.pinError = false;
+      renderApp();
+
+      if (state.pinBuffer.length === 4) {
+        const user = state.data.employees.find(e => e.id === state.loginTargetId);
+        if (user && String(user.pin) === state.pinBuffer) {
+          state.sessionUserId = user.id;
+          state.loginTargetId = null;
+          state.pinBuffer = '';
+          state.consultantTab = 'profile';
+          state.adminTab = 'pulse';
+          showToast(`Добро пожаловать, ${user.name}!`, 'success');
+          renderApp();
+        } else {
+          state.pinError = true;
+          renderApp();
+          setTimeout(() => {
+            state.pinBuffer = '';
+            state.pinError = false;
+            renderApp();
+          }, 550);
+        }
+      }
+    }
+
+    function backspacePin() {
+      state.pinBuffer = state.pinBuffer.slice(0, -1);
+      state.pinError = false;
+      renderApp();
+    }
+
+    function logout() {
+      state.sessionUserId = null;
+      state.loginTargetId = null;
+      state.pinBuffer = '';
+      renderApp();
+    }
+
+    function toggleDemoHints() {
+      state.showDemoHints = !state.showDemoHints;
+      renderApp();
+    }
+
+    // =========================================================================
+    // CONSULTANT ACTIONS
+    // =========================================================================
+    function setConsultantTab(tab) {
+      state.consultantTab = tab;
+      renderApp();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function updateReportField(field, val) {
+      state.reportForm[field] = field === 'hour_slot' ? val : Number(val);
+      const el = document.getElementById('live-metrics-box');
+      if (el) el.innerHTML = renderLiveMetrics(calcMetrics(state.reportForm));
+    }
+
+    function startReportSubmit(e) {
+      e.preventDefault();
+      const user = state.data.employees.find(x => x.id === state.sessionUserId);
+      if (!user) return;
+
+      const m = calcMetrics(state.reportForm);
+      state.pendingReport = {
+        id: 'rep_' + Date.now(),
+        employee_id: user.id,
+        employee_name: user.name,
+        created_at: new Date().toISOString(),
+        hour_slot: state.reportForm.hour_slot,
+        people: Number(state.reportForm.people) || 0,
+        staff_count: Number(state.reportForm.staff_count) || 2,
+        consults: Number(state.reportForm.consults) || 0,
+        flyers: Number(state.reportForm.flyers) || 0,
+        cards_offered: Number(state.reportForm.cards_offered) || 0,
+        cards_issued: Number(state.reportForm.cards_issued) || 0,
+        personal_sales: Number(state.reportForm.personal_sales) || 0,
+        personal_revenue: Number(state.reportForm.personal_revenue) || 0,
+        total_checks: Number(state.reportForm.total_checks) || 0,
+        checks_500: Number(state.reportForm.checks_500) || 0,
+        norm_consults: m.norm_consults,
+        norm_flyers: m.norm_flyers,
+        efficiency: m.efficiency,
+        card_conv: m.card_conv,
+        kpd_total: m.kpd_total,
+        kpd_500: m.kpd_500,
+        xp_earned: m.xp_earned
+      };
+
+      if (state.data.rules.length > 0) {
+        const rule = state.data.rules[Math.floor(Math.random() * state.data.rules.length)];
+        state.activeQuiz = { rule, answered: false, correct: false };
+        openQuizModal();
+      } else {
+        finalizeReport(false);
+      }
+    }
+
+    function openQuizModal() {
+      const m = document.getElementById('quiz-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+      renderQuizModal();
+    }
+
+    function closeQuizModal() {
+      const m = document.getElementById('quiz-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+      state.activeQuiz = null;
+      state.pendingReport = null;
+    }
+
+    function renderQuizModal() {
+      const box = document.getElementById('quiz-modal-body');
+      const q = state.activeQuiz;
+      if (!q) return;
+      const r = q.rule;
+
+      if (!q.answered) {
+        box.innerHTML = `
+          <div class="mb-4">
+            <div class="text-[11px] font-bold text-rose-400 mb-1">${esc(r.category)}</div>
+            <h4 class="text-base font-extrabold text-white mb-2">${esc(r.title)}</h4>
+            <div class="p-3.5 rounded-2xl bg-rose-600/10 border border-rose-500/25 text-xs sm:text-sm text-zinc-200 leading-relaxed">
+              ${esc(r.thesis)}
+            </div>
+          </div>
+          <p class="text-sm font-bold text-white mb-2.5">${esc(r.question)}</p>
+          <div class="space-y-2">
+            ${(r.options || []).map((opt, idx) => `
+              <button onclick="answerQuiz(${idx})"
+                class="w-full text-left p-3.5 rounded-2xl bg-white/5 hover:bg-rose-600/20 border border-white/10 hover:border-rose-500/50 text-xs sm:text-sm font-medium text-zinc-100 transition active:scale-[0.99]">
+                <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-rose-600/25 text-rose-300 text-xs font-bold mr-2">${idx + 1}</span>
+                ${esc(opt)}
+              </button>
+            `).join('')}
+          </div>
+        `;
+      } else if (q.correct) {
+        box.innerHTML = `
+          <div class="text-center py-3">
+            <div class="w-14 h-14 rounded-2xl bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 flex items-center justify-center text-3xl mx-auto mb-3">🎉</div>
+            <h4 class="text-lg font-extrabold text-emerald-400 mb-1">Верно! +2 к карме</h4>
+            <p class="text-xs sm:text-sm text-zinc-300 mb-5">Отличное знание стандартов UNIYA. Сохраняем отчёт!</p>
+            <button onclick="completeQuiz(true)" class="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition">
+              Сохранить отчёт
+            </button>
+          </div>
+        `;
+      } else {
+        box.innerHTML = `
+          <div class="py-1">
+            <div class="flex items-center gap-2.5 mb-3">
+              <div class="w-10 h-10 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center text-xl shrink-0">💡</div>
+              <div>
+                <h4 class="text-sm font-extrabold text-white">Без штрафа — просто запомним!</h4>
+                <p class="text-xs text-zinc-400">За ошибку в тесте карма не списывается</p>
+              </div>
+            </div>
+            <div class="p-3.5 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 mb-3">
+              <div class="text-[10px] font-bold uppercase text-emerald-400 mb-1">Правильный ответ:</div>
+              <div class="text-xs sm:text-sm font-semibold text-emerald-100">${esc(r.options[r.correct_index])}</div>
+            </div>
+            <button onclick="completeQuiz(false)" class="w-full py-3 rounded-2xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white font-bold text-sm transition">
+              Понял, сохранить отчёт
+            </button>
+          </div>
+        `;
+      }
+    }
+
+    function answerQuiz(idx) {
+      state.activeQuiz.answered = true;
+      state.activeQuiz.correct = idx === Number(state.activeQuiz.rule.correct_index);
+      renderQuizModal();
+    }
+
+    async function completeQuiz(isCorrect) {
+      await finalizeReport(isCorrect);
+      closeQuizModal();
+    }
+
+    async function finalizeReport(quizCorrect) {
+      const rep = state.pendingReport;
+      const user = state.data.employees.find(e => e.id === state.sessionUserId);
+      if (!rep || !user) return;
+
+      await dbUpsert('reports', rep);
+      const karmaGain = 1 + (quizCorrect ? 2 : 0);
+      await dbUpdate('employees', user.id, {
+        xp: (Number(user.xp) || 0) + rep.xp_earned,
+        karma: Math.min(100, (Number(user.karma) || 50) + karmaGain)
+      });
+
+      showToast(`Отчёт сохранён! +${rep.xp_earned} XP, +${karmaGain} кармы`, 'success');
+      state.consultantTab = 'profile';
+      renderApp();
+    }
+
+    async function completeCleaning(taskId) {
+      const task = state.data.cleaning_tasks.find(c => c.id === taskId);
+      if (!task || task.completed) return;
+      const emp = state.data.employees.find(e => e.id === task.employee_id);
+      const isOverdue = Date.now() > new Date(task.deadline).getTime();
+      const delta = isOverdue ? -5 : 3;
+
+      await dbUpdate('cleaning_tasks', task.id, {
+        completed: true,
+        completed_at: new Date().toISOString(),
+        overdue_at_done: isOverdue
+      });
+      if (emp) {
+        await dbUpdate('employees', emp.id, {
+          karma: Math.min(100, Math.max(0, (Number(emp.karma) || 50) + delta))
+        });
+      }
+      showToast(isOverdue ? 'Уборка отмечена с опозданием (-5 кармы)' : 'Отлично! Уборка выполнена вовремя (+3 кармы)', isOverdue ? 'warning' : 'success');
+      renderApp();
+    }
+
+    // =========================================================================
+    // ADMIN ACTIONS
+    // =========================================================================
+    function setAdminTab(tab) {
+      state.adminTab = tab;
+      renderApp();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function setAdminFilterEmp(val) {
+      state.adminFilterEmp = val;
+      renderApp();
+    }
+
+    async function createConsultant(e) {
+      e.preventDefault();
+      const name = document.getElementById('new-emp-name').value.trim();
+      const pin = document.getElementById('new-emp-pin').value.trim();
+      if (!name || !/^\d{4}$/.test(pin)) {
+        showToast('Введите имя и ровно 4 цифры PIN-кода', 'warning');
+        return;
+      }
+      const record = {
+        id: 'emp_' + Date.now(),
+        name,
+        pin,
+        role: 'consultant',
+        avatar: AVATARS[state.data.employees.length % AVATARS.length],
+        xp: 0,
+        karma: 50,
+        base_revenue: 0,
+        archived: false
+      };
+      await dbUpsert('employees', record);
+      e.target.reset();
+      showToast(`Консультант ${name} добавлен (PIN: ${pin})`, 'success');
+      renderApp();
+    }
+
+    async function toggleArchiveEmp(id) {
+      const emp = state.data.employees.find(e => e.id === id);
+      if (!emp) return;
+      const next = !emp.archived;
+      await dbUpdate('employees', id, { archived: next });
+      showToast(next ? `${emp.name} переведён в архив (история сохранена)` : `${emp.name} восстановлен`, 'info');
+      renderApp();
+    }
+
+    function openStaffModal(empId, mode) {
+      const emp = state.data.employees.find(e => e.id === empId);
+      if (!emp) return;
+      const title = document.getElementById('staff-modal-title');
+      const body = document.getElementById('staff-modal-body');
+
+      if (mode === 'pin') {
+        title.textContent = `Сменить PIN • ${emp.name}`;
+        body.innerHTML = `
+          <form onsubmit="saveEmpPin(event, '${emp.id}')" class="space-y-4">
+            <div>
+              <label class="block text-xs font-semibold text-zinc-400 mb-1.5">Новый 4-значный PIN-код</label>
+              <input id="edit-pin-val" type="text" inputmode="numeric" maxlength="4" pattern="\\d{4}" required value="${esc(emp.pin)}"
+                class="w-full px-4 py-3 rounded-2xl bg-[#0A0A0D] border border-rose-500/30 text-white text-center text-2xl font-extrabold tracking-[0.5em] outline-none focus:border-rose-500" />
+            </div>
+            <div class="flex justify-end gap-2">
+              <button type="button" onclick="closeStaffModal()" class="px-4 py-2.5 rounded-xl text-xs font-bold text-zinc-300 bg-white/5">Отмена</button>
+              <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500">Сохранить PIN</button>
+            </div>
+          </form>
+        `;
+      } else {
+        title.textContent = `Карма • ${emp.name} (сейчас ${emp.karma})`;
+        body.innerHTML = `
+          <form onsubmit="saveEmpKarma(event, '${emp.id}')" class="space-y-4">
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" onclick="quickKarma('${emp.id}', 10, 'Отличный отзыв')" class="py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold">+10 Отзыв</button>
+              <button type="button" onclick="quickKarma('${emp.id}', 10, 'Выход на замену')" class="py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold">+10 Замена</button>
+              <button type="button" onclick="quickKarma('${emp.id}', -10, 'Опоздание / нарушение')" class="py-2 rounded-xl bg-red-500/15 border border-red-500/30 text-red-300 text-xs font-bold">-10 Штраф</button>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <input id="edit-karma-delta" type="number" value="5" required placeholder="+/-"
+                class="px-3 py-2.5 rounded-xl bg-[#0A0A0D] border border-white/10 text-white text-sm font-bold" />
+              <input id="edit-karma-reason" type="text" required placeholder="Причина изменения..."
+                class="col-span-2 px-3 py-2.5 rounded-xl bg-[#0A0A0D] border border-white/10 text-white text-xs" />
+            </div>
+            <div class="flex justify-end gap-2">
+              <button type="button" onclick="closeStaffModal()" class="px-4 py-2.5 rounded-xl text-xs font-bold text-zinc-300 bg-white/5">Отмена</button>
+              <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500">Применить</button>
+            </div>
+          </form>
+        `;
+      }
+      const m = document.getElementById('staff-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeStaffModal() {
+      const m = document.getElementById('staff-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    async function saveEmpPin(e, empId) {
+      e.preventDefault();
+      const pin = document.getElementById('edit-pin-val').value.trim();
+      if (!/^\d{4}$/.test(pin)) return showToast('PIN должен состоять из 4 цифр', 'warning');
+      await dbUpdate('employees', empId, { pin });
+      closeStaffModal();
+      showToast('PIN-код обновлён', 'success');
+      renderApp();
+    }
+
+    async function quickKarma(empId, delta, reason) {
+      const emp = state.data.employees.find(e => e.id === empId);
+      if (!emp) return;
+      const next = Math.min(100, Math.max(0, (Number(emp.karma) || 50) + delta));
+      await dbUpdate('employees', empId, { karma: next });
+      closeStaffModal();
+      showToast(`${emp.name}: ${delta > 0 ? '+' + delta : delta} (${reason})`, delta > 0 ? 'success' : 'warning');
+      renderApp();
+    }
+
+    async function saveEmpKarma(e, empId) {
+      e.preventDefault();
+      const delta = Number(document.getElementById('edit-karma-delta').value);
+      const reason = document.getElementById('edit-karma-reason').value.trim();
+      if (!delta) return;
+      await quickKarma(empId, delta, reason);
+    }
+
+    async function assignCleaning(e) {
+      e.preventDefault();
+      const empId = document.getElementById('adm-cl-emp').value;
+      const emp = state.data.employees.find(x => x.id === empId);
+      const zone = document.getElementById('adm-cl-zone').value.trim();
+      const mins = Number(document.getElementById('adm-cl-mins').value) || 60;
+      if (!emp || !zone) return;
+
+      await dbUpsert('cleaning_tasks', {
+        id: 'cl_' + Date.now(),
+        employee_id: emp.id,
+        employee_name: emp.name,
+        zone,
+        deadline: new Date(Date.now() + mins * 60000).toISOString(),
+        completed: false,
+        completed_at: null,
+        overdue_at_done: false
+      });
+      document.getElementById('adm-cl-zone').value = '';
+      showToast(`Уборка назначена: ${emp.name}`, 'success');
+      renderApp();
+    }
+
+    function openRewardModal(id = null) {
+      const r = id ? state.data.rewards.find(x => x.id === id) : {
+        id: '', title: '', description: '', type: 'money', active: true, min_revenue: 200000, min_karma: 75, min_level: 3
+      };
+      document.getElementById('reward-modal-title').textContent = id ? 'Редактировать награду' : 'Новая награда';
+      document.getElementById('reward-modal-body').innerHTML = `
+        <form onsubmit="saveReward(event, '${r.id}')" class="space-y-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-zinc-400 mb-1">Название</label>
+            <input id="rw-title" required value="${esc(r.title)}" placeholder="Например: +5% к премии за месяц"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-[#0A0A0D] border border-white/10 text-white text-sm outline-none focus:border-rose-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-zinc-400 mb-1">Описание</label>
+            <input id="rw-desc" value="${esc(r.description)}" placeholder="Короткое пояснение"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-[#0A0A0D] border border-white/10 text-white text-sm outline-none focus:border-rose-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-zinc-400 mb-1">Тип награды</label>
+            <select id="rw-type" class="w-full px-3.5 py-2.5 rounded-xl bg-[#0A0A0D] border border-white/10 text-white text-sm">
+              <option value="money" ${r.type === 'money' ? 'selected' : ''}>💰 Денежная / Материальная (Двойной замок)</option>
+              <option value="perk" ${r.type === 'perk' ? 'selected' : ''}>🎁 Бонус за дисциплину</option>
+            </select>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-rose-600/10 border border-rose-500/25 grid grid-cols-3 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-semibold text-rose-300 mb-1">Выручка (₽)</label>
+              <input id="rw-rev" type="number" min="0" step="5000" value="${r.min_revenue || 0}" class="w-full px-2.5 py-2 rounded-xl bg-[#0A0A0D] border border-white/10 text-white text-xs font-bold" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-rose-300 mb-1">Мин. карма</label>
+              <input id="rw-karma" type="number" min="0" max="100" value="${r.min_karma || 0}" class="w-full px-2.5 py-2 rounded-xl bg-[#0A0A0D] border border-white/10 text-white text-xs font-bold" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-rose-300 mb-1">Мин. уровень</label>
+              <input id="rw-lvl" type="number" min="1" max="5" value="${r.min_level || 1}" class="w-full px-2.5 py-2 rounded-xl bg-[#0A0A0D] border border-white/10 text-white text-xs font-bold" />
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeRewardModal()" class="px-4 py-2.5 rounded-xl text-xs font-bold text-zinc-300 bg-white/5">Отмена</button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500">Сохранить</button>
+          </div>
+        </form>
+      `;
+      const m = document.getElementById('reward-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeRewardModal() {
+      const m = document.getElementById('reward-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    async function saveReward(e, id) {
+      e.preventDefault();
+      await dbUpsert('rewards', {
+        id: id || ('rw_' + Date.now()),
+        title: document.getElementById('rw-title').value.trim(),
+        description: document.getElementById('rw-desc').value.trim(),
+        type: document.getElementById('rw-type').value,
+        active: true,
+        min_revenue: Number(document.getElementById('rw-rev').value) || 0,
+        min_karma: Number(document.getElementById('rw-karma').value) || 0,
+        min_level: Number(document.getElementById('rw-lvl').value) || 1
+      });
+      closeRewardModal();
+      showToast('Награда сохранена', 'success');
+      renderApp();
+    }
+
+    async function toggleReward(id) {
+      const r = state.data.rewards.find(x => x.id === id);
+      if (!r) return;
+      await dbUpdate('rewards', id, { active: !r.active });
+      renderApp();
+    }
+
+    async function addRule(e) {
+      e.preventDefault();
+      await dbUpsert('rules', {
+        id: 'rl_' + Date.now(),
+        category: document.getElementById('rl-cat').value.trim() || 'Стандарты',
+        title: document.getElementById('rl-title').value.trim(),
+        thesis: document.getElementById('rl-thesis').value.trim(),
+        question: document.getElementById('rl-q').value.trim(),
+        options: [
+          document.getElementById('rl-o1').value.trim(),
+          document.getElementById('rl-o2').value.trim(),
+          document.getElementById('rl-o3').value.trim()
+        ],
+        correct_index: Number(document.getElementById('rl-c').value) || 0
+      });
+      e.target.reset();
+      showToast('Правило добавлено в тесты!', 'success');
+      renderApp();
+    }
+
+    function deleteRuleConfirm(id) {
+      openConfirm('Удалить правило?', 'Вопрос перестанет появляться перед отправкой отчёта.', async () => {
+        await dbDelete('rules', id);
+        showToast('Правило удалено', 'info');
+        renderApp();
+      });
+    }
+
+    // =========================================================================
+    // RENDERING
+    // =========================================================================
+    function renderApp() {
+      const root = document.getElementById('app-root');
+      const user = state.data.employees.find(e => e.id === state.sessionUserId);
+
+      if (!user) {
+        root.innerHTML = renderLoginScreen();
+        return;
+      }
+
+      if (user.role === 'admin') {
+        root.innerHTML = renderAdminShell(user);
+      } else {
+        root.innerHTML = renderConsultantShell(user);
+      }
+    }
+
+    function renderStatusPill() {
+      return IS_SUPABASE
+        ? `<span class="inline-flex items-center gap-1.5 text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>Supabase</span>`
+        : `<span class="inline-flex items-center gap-1.5 text-[10px] font-bold px-2.5 py-1 rounded-full bg-zinc-800 text-zinc-300 border border-white/10"><span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>Демо-режим</span>`;
+    }
+
+    // -------------------------------------------------------------------------
+    // 1. PIN-CODE LOGIN SCREEN (UNIYA RED)
+    // -------------------------------------------------------------------------
+    function renderLoginScreen() {
+      const activeConsultants = state.data.employees.filter(e => e.role === 'consultant' && !e.archived);
+      const admin = state.data.employees.find(e => e.role === 'admin');
+      const target = state.data.employees.find(e => e.id === state.loginTargetId);
+
+      if (target) {
+        return `
+          <div class="min-h-screen flex flex-col items-center justify-center p-5 relative overflow-hidden">
+            <div class="absolute -top-24 -left-24 w-72 h-72 rounded-full bg-red-600/20 blur-3xl pointer-events-none"></div>
+            <div class="absolute -bottom-24 -right-24 w-72 h-72 rounded-full bg-rose-600/15 blur-3xl pointer-events-none"></div>
+
+            <div class="w-full max-w-xs relative z-10 text-center">
+              <button onclick="cancelLoginPin()" class="mb-6 inline-flex items-center gap-1.5 text-xs font-bold text-zinc-400 hover:text-white transition">
+                ← Назад к выбору
+              </button>
+
+              <div class="w-16 h-16 rounded-3xl bg-gradient-to-br from-red-600 to-rose-600 flex items-center justify-center text-3xl mx-auto mb-3 shadow-lg shadow-red-600/35">
+                ${target.avatar || '✨'}
+              </div>
+              <h2 class="text-xl font-extrabold text-white">${esc(target.name)}</h2>
+              <p class="text-xs text-zinc-400 mt-1 mb-6">Введите ваш 4-значный PIN-код</p>
+
+              <!-- 4 PIN Dots -->
+              <div class="flex items-center justify-center gap-4 mb-7 ${state.pinError ? 'animate-shake' : ''}">
+                ${[0, 1, 2, 3].map(i => {
+                  const filled = i < state.pinBuffer.length;
+                  return `<div class="w-4 h-4 rounded-full transition-all duration-150 ${state.pinError ? 'bg-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.9)]' : filled ? 'bg-rose-500 scale-110 shadow-[0_0_14px_rgba(225,29,72,0.9)]' : 'bg-white/15 border border-white/20'}"></div>`;
+                }).join('')}
+              </div>
+
+              <!-- Touch Keypad -->
+              <div class="grid grid-cols-3 gap-3">
+                ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `
+                  <button onclick="pressPinDigit(${n})"
+                    class="h-16 rounded-2xl bg-[#14141B] hover:bg-[#1C1C26] active:scale-95 border border-white/10 hover:border-rose-500/40 text-2xl font-bold text-white shadow-md transition">
+                    ${n}
+                  </button>
+                `).join('')}
+                <div></div>
+                <button onclick="pressPinDigit(0)"
+                  class="h-16 rounded-2xl bg-[#14141B] hover:bg-[#1C1C26] active:scale-95 border border-white/10 hover:border-rose-500/40 text-2xl font-bold text-white shadow-md transition">
+                  0
+                </button>
+                <button onclick="backspacePin()"
+                  class="h-16 rounded-2xl bg-[#14141B]/60 hover:bg-red-600/20 active:scale-95 border border-white/10 text-xl font-bold text-zinc-300 transition">
+                  ⌫
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="min-h-screen flex flex-col items-center justify-center p-5 relative overflow-hidden">
+          <div class="absolute top-0 left-1/2 -translate-x-1/2 w-96 h-96 rounded-full bg-red-600/15 blur-3xl pointer-events-none"></div>
+
+          <div class="w-full max-w-md relative z-10">
+            <div class="flex items-center justify-between mb-6">
+              <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-red-600 via-rose-600 to-red-700 flex items-center justify-center text-white font-black text-base shadow-lg shadow-red-600/40 border border-rose-400/30">
+                  UN
+                </div>
+                <div>
+                  <h1 class="text-xl font-black tracking-tight text-white leading-none">UNIYA</h1>
+                  <p class="text-xs text-rose-400 font-semibold mt-1">Кабинет консультанта</p>
+                </div>
+              </div>
+              ${renderStatusPill()}
+            </div>
+
+            <div class="bg-[#14141B]/95 backdrop-blur-xl border border-rose-600/25 rounded-3xl p-5 shadow-2xl">
+              <p class="text-xs font-bold uppercase tracking-wider text-zinc-400 mb-3">Выберите ваш профиль</p>
+
+              <div class="grid grid-cols-2 gap-3 mb-4">
+                ${activeConsultants.map(emp => {
+                  const lvl = getLevelInfo(emp.xp);
+                  return `
+                    <button onclick="selectLoginUser('${emp.id}')"
+                      class="p-4 rounded-2xl bg-[#0A0A0D]/90 hover:bg-rose-600/15 border border-white/10 hover:border-rose-500/60 text-left transition active:scale-[0.98] group">
+                      <div class="text-2xl mb-2">${emp.avatar || '✨'}</div>
+                      <div class="text-sm font-extrabold text-white group-hover:text-rose-400 truncate">${esc(emp.name)}</div>
+                      <div class="text-[11px] text-zinc-400 mt-0.5">Ур. ${lvl.level} • ${lvl.title}</div>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+
+              ${admin ? `
+                <button onclick="selectLoginUser('${admin.id}')"
+                  class="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-red-600/25 to-rose-600/25 hover:from-red-600/40 hover:to-rose-600/40 border border-rose-500/40 text-rose-200 font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.99]">
+                  <span>👑</span><span>Вход руководителя</span>
+                </button>
+              ` : ''}
+            </div>
+
+            <!-- Collapsible Demo PINs Hint -->
+            <div class="mt-4 text-center">
+              <button onclick="toggleDemoHints()" class="text-[11px] font-semibold text-zinc-500 hover:text-rose-400 transition">
+                ${state.showDemoHints ? 'Скрыть тестовые PIN-коды ▲' : 'Показать тестовые PIN-коды ▼'}
+              </button>
+              ${state.showDemoHints ? `
+                <div class="mt-2 p-3 rounded-2xl bg-[#14141B] border border-white/10 text-[11px] text-zinc-300 space-y-1">
+                  <div>Ангелина: <strong class="text-rose-400">1111</strong> • Даниил: <strong class="text-rose-400">2222</strong></div>
+                  <div>Алина: <strong class="text-rose-400">3333</strong> • Максим: <strong class="text-rose-400">4444</strong></div>
+                  <div>Руководитель: <strong class="text-white">0000</strong></div>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. CONSULTANT SHELL & TABS
+    // -------------------------------------------------------------------------
+    function renderConsultantShell(user) {
+      const overdueCount = state.data.cleaning_tasks.filter(c => c.employee_id === user.id && !c.completed && new Date(c.deadline).getTime() < Date.now()).length;
+      const tabs = [
+        { id: 'profile', icon: '👤', label: 'Профиль' },
+        { id: 'report', icon: '📊', label: 'Отчёт' },
+        { id: 'cleaning', icon: '🧹', label: 'Уборка', badge: overdueCount },
+        { id: 'rewards', icon: '🏆', label: 'Награды' }
+      ];
+
+      let content = '';
+      if (state.consultantTab === 'profile') content = renderConsultantProfile(user);
+      else if (state.consultantTab === 'report') content = renderConsultantReport();
+      else if (state.consultantTab === 'cleaning') content = renderConsultantCleaning(user);
+      else if (state.consultantTab === 'rewards') content = renderConsultantRewards(user);
+
+      return `
+        <div class="pb-24 md:pb-10">
+          <!-- Top Bar -->
+          <header class="sticky top-0 z-30 bg-[#0A0A0D]/90 backdrop-blur-md border-b border-white/10">
+            <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-red-600 to-rose-600 flex items-center justify-center text-xs font-black text-white shadow-md shadow-red-600/30">UN</div>
+                <div>
+                  <div class="text-sm font-extrabold text-white leading-none">${esc(user.name)}</div>
+                  <div class="mt-1">${renderStatusPill()}</div>
+                </div>
+              </div>
+              <button onclick="logout()" class="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-red-600/20 border border-white/10 text-xs font-bold text-zinc-300 hover:text-rose-300 transition">
+                Выйти
+              </button>
+            </div>
+          </header>
+
+          <!-- Desktop Nav -->
+          <div class="hidden md:block max-w-4xl mx-auto px-4 pt-4">
+            <div class="grid grid-cols-4 gap-2 p-1.5 rounded-2xl bg-[#14141B] border border-white/10">
+              ${tabs.map(t => `
+                <button onclick="setConsultantTab('${t.id}')"
+                  class="py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${state.consultantTab === t.id ? 'bg-gradient-to-r from-red-600 to-rose-600 text-white shadow-lg shadow-red-600/30' : 'text-zinc-400 hover:text-white'}">
+                  <span>${t.icon}</span><span>${t.label}</span>
+                  ${t.badge > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] bg-amber-400 text-zinc-950 font-black">⚠️ ${t.badge}</span>` : ''}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Content -->
+          <main class="max-w-4xl mx-auto px-4 pt-4">${content}</main>
+
+          <!-- Mobile Bottom Nav -->
+          <nav class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#14141B]/95 backdrop-blur-lg border-t border-white/10 px-2 py-2">
+            <div class="grid grid-cols-4 gap-1">
+              ${tabs.map(t => `
+                <button onclick="setConsultantTab('${t.id}')"
+                  class="relative flex flex-col items-center justify-center py-1.5 rounded-xl transition ${state.consultantTab === t.id ? 'text-rose-400 bg-rose-600/15' : 'text-zinc-400'}">
+                  <span class="text-lg leading-none">${t.icon}</span>
+                  <span class="text-[10px] font-bold mt-1">${t.label}</span>
+                  ${t.badge > 0 ? `<span class="absolute top-0.5 right-3 w-4 h-4 rounded-full bg-amber-400 text-zinc-950 text-[9px] font-black flex items-center justify-center">${t.badge}</span>` : ''}
+                </button>
+              `).join('')}
+            </div>
+          </nav>
+        </div>
+      `;
+    }
+
+    function renderConsultantProfile(user) {
+      const lvl = getLevelInfo(user.xp);
+      const stats = getEmployeeMonthStats(user);
+      const achievements = getEmployeeAchievements(user, stats);
+      const karmaColor = user.karma >= 80 ? 'bg-emerald-500 neon-bar-emerald' : user.karma >= 60 ? 'bg-amber-400' : 'bg-red-500';
+
+      return `
+        <div class="space-y-4">
+          <!-- Rank & XP Card -->
+          <section class="bg-[#14141B] border border-rose-600/30 rounded-3xl p-5 relative overflow-hidden">
+            <div class="absolute -right-8 -top-8 w-40 h-40 rounded-full bg-red-600/20 blur-2xl pointer-events-none"></div>
+            <div class="flex items-center gap-3.5 mb-4">
+              <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-red-600 to-rose-600 flex items-center justify-center text-3xl shadow-lg shadow-red-600/35">
+                ${user.avatar || '✨'}
+              </div>
+              <div>
+                <span class="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-600/20 text-rose-300 border border-rose-500/35">
+                  ${lvl.badge} Ур. ${lvl.level} • ${lvl.title}
+                </span>
+                <h2 class="text-lg font-extrabold text-white mt-1">${esc(user.name)}</h2>
+              </div>
+            </div>
+
+            <!-- XP Progress -->
+            <div class="mb-4">
+              <div class="flex justify-between text-xs font-semibold mb-1.5">
+                <span class="text-rose-400 font-bold">${user.xp} XP</span>
+                <span class="text-zinc-400">${lvl.next ? `До «${lvl.next.title}»: ${lvl.next.minXp - user.xp} XP` : 'Максимальный уровень!'}</span>
+              </div>
+              <div class="h-2.5 rounded-full bg-white/10 overflow-hidden">
+                <div class="h-full rounded-full bg-gradient-to-r from-red-600 to-rose-500 neon-bar-red transition-all duration-500" style="width:${lvl.pct}%"></div>
+              </div>
+            </div>
+
+            <!-- Karma Gauge -->
+            <div class="p-3.5 rounded-2xl bg-[#0A0A0D]/85 border border-white/10">
+              <div class="flex items-center justify-between text-xs mb-1.5">
+                <span class="font-bold text-zinc-300">Карма и дисциплина</span>
+                <span class="font-extrabold ${user.karma >= 80 ? 'text-emerald-400' : user.karma >= 60 ? 'text-amber-400' : 'text-red-400'}">${user.karma} / 100</span>
+              </div>
+              <div class="h-2 rounded-full bg-white/10 overflow-hidden">
+                <div class="h-full rounded-full transition-all duration-500 ${karmaColor}" style="width:${user.karma}%"></div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Today KPIs -->
+          <section class="grid grid-cols-3 gap-2.5">
+            <div class="bg-[#14141B] border border-white/10 rounded-2xl p-3.5">
+              <div class="text-[10px] font-semibold text-zinc-400">Выручка (месяц)</div>
+              <div class="text-sm sm:text-base font-extrabold text-white mt-1">${formatRub(stats.monthRevenue)}</div>
+            </div>
+            <div class="bg-[#14141B] border border-white/10 rounded-2xl p-3.5">
+              <div class="text-[10px] font-semibold text-zinc-400">Продажи сегодня</div>
+              <div class="text-sm sm:text-base font-extrabold text-rose-400 mt-1">${stats.todaySales} шт.</div>
+            </div>
+            <div class="bg-[#14141B] border border-white/10 rounded-2xl p-3.5">
+              <div class="text-[10px] font-semibold text-zinc-400">Ср. эфф. сегодня</div>
+              <div class="text-sm sm:text-base font-extrabold text-emerald-400 mt-1">${stats.todayAvgEff}%</div>
+            </div>
+          </section>
+
+          <!-- Achievements -->
+          <section class="bg-[#14141B] border border-white/10 rounded-3xl p-4 sm:p-5">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-extrabold text-white">Ачивки UNIYA</h3>
+              <span class="text-[11px] font-bold text-emerald-400">${achievements.filter(a => a.unlocked).length} / ${achievements.length}</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              ${achievements.map(a => `
+                <div class="p-2.5 rounded-2xl border text-center transition ${a.unlocked ? 'bg-emerald-500/10 border-emerald-500/35' : 'bg-[#0A0A0D]/70 border-white/5 opacity-45 grayscale'}">
+                  <div class="text-xl mb-1">${a.icon}</div>
+                  <div class="text-[11px] font-extrabold text-white leading-tight">${a.title}</div>
+                  <div class="text-[9px] text-zinc-400 mt-0.5">${a.desc}</div>
+                </div>
+              `).join('')}
+            </div>
+          </section>
+
+          <!-- Personal History -->
+          <section class="bg-[#14141B] border border-white/10 rounded-3xl p-4 sm:p-5">
+            <h3 class="text-sm font-extrabold text-white mb-3">Мои последние отчёты (${stats.reports.length})</h3>
+            ${stats.reports.length === 0 ? '<p class="text-xs text-zinc-400">Отчётов пока нет. Отправьте первый во вкладке «Отчёт»!</p>' : `
+              <div class="space-y-2.5">
+                ${stats.reports.slice(0, 10).map(r => `
+                  <div class="p-3.5 rounded-2xl bg-[#0A0A0D]/80 border border-white/5 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div class="text-xs font-bold text-white">${formatDate(r.created_at)} • ${esc(r.hour_slot)}</div>
+                      <div class="text-[11px] text-zinc-400 mt-0.5">
+                        Конс: ${r.consults}/${r.norm_consults} • Лист: ${r.flyers}/${r.norm_flyers} • Карты: ${r.cards_issued}/${r.cards_offered}
+                      </div>
+                    </div>
+                    <div class="text-right">
+                      <div class="text-xs font-extrabold text-rose-400">${r.personal_sales} прод. • ${formatRub(r.personal_revenue)}</div>
+                      <div class="text-[11px] font-bold text-emerald-400">Эфф: ${r.efficiency}% | КПД500: ${r.kpd_500}%</div>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </section>
+        </div>
+      `;
+    }
+
+    function renderConsultantReport() {
+      const f = state.reportForm;
+      const m = calcMetrics(f);
+
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <form onsubmit="startReportSubmit(event)" class="lg:col-span-7 bg-[#14141B] border border-white/10 rounded-3xl p-4 sm:p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-base font-extrabold text-white">Почасовой отчёт</h2>
+              <span class="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-rose-600/20 text-rose-300 border border-rose-500/30">⚡ Авторасчёт</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[11px] font-semibold text-zinc-400 mb-1">Час</label>
+                <select onchange="updateReportField('hour_slot', this.value)"
+                  class="w-full px-3 py-2.5 rounded-xl bg-[#0A0A0D] border border-white/10 text-sm font-bold text-white outline-none">
+                  ${HOUR_SLOTS.map(s => `<option value="${s}" ${f.hour_slot === s ? 'selected' : ''}>${s}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-zinc-400 mb-1">Консультантов на смене</label>
+                <input type="number" min="1" max="10" value="${f.staff_count}" oninput="updateReportField('staff_count', this.value)"
+                  class="w-full px-3 py-2.5 rounded-xl bg-[#0A0A0D] border border-white/10 text-sm font-bold text-white outline-none focus:border-rose-500" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              ${renderDarkInput('people', 'Трафик (люди)', f.people)}
+              ${renderDarkInput('consults', 'Мои консультации', f.consults)}
+              ${renderDarkInput('flyers', 'Листовки', f.flyers)}
+              ${renderDarkInput('cards_offered', 'Предложено карт', f.cards_offered)}
+              ${renderDarkInput('cards_issued', 'Оформлено карт', f.cards_issued)}
+              ${renderDarkInput('personal_sales', 'Личные продажи (шт)', f.personal_sales)}
+              ${renderDarkInput('personal_revenue', 'Личная выручка (₽)', f.personal_revenue)}
+              ${renderDarkInput('total_checks', 'Всего чеков', f.total_checks)}
+              <div class="col-span-2">
+                ${renderDarkInput('checks_500', 'Чеков от 500 ₽', f.checks_500)}
+              </div>
+            </div>
+
+            <button type="submit"
+              class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white font-extrabold text-sm shadow-lg shadow-red-600/35 transition active:scale-[0.99]">
+              🚀 Отправить отчёт
+            </button>
+          </form>
+
+          <div class="lg:col-span-5 bg-[#14141B] border border-white/10 rounded-3xl p-4 sm:p-5">
+            <h3 class="text-sm font-extrabold text-white mb-3">Живые показатели</h3>
+            <div id="live-metrics-box">${renderLiveMetrics(m)}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDarkInput(field, label, val) {
+      return `
+        <div>
+          <label class="block text-[11px] font-semibold text-zinc-400 mb-1 truncate">${label}</label>
+          <input type="number" min="0" value="${val}" oninput="updateReportField('${field}', this.value)"
+            class="w-full px-3 py-2.5 rounded-xl bg-[#0A0A0D] border border-white/10 focus:border-rose-500 text-sm font-bold text-white outline-none transition" />
+        </div>
+      `;
+    }
+
+    function renderLiveMetrics(m) {
+      const badge = (pct) => pct >= 100
+        ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+        : pct >= 70
+          ? 'bg-amber-500/15 border-amber-500/35 text-amber-300'
+          : 'bg-red-500/15 border-red-500/35 text-red-300';
+
+      return `
+        <div class="space-y-2.5">
+          <div class="p-3 rounded-2xl border flex items-center justify-between ${badge(m.pct_consults)}">
+            <div>
+              <div class="text-xs font-bold">Норма консультаций</div>
+              <div class="text-[10px] opacity-80">План: ${m.norm_consults}</div>
+            </div>
+            <div class="text-base font-extrabold">${m.pct_consults}%</div>
+          </div>
+          <div class="p-3 rounded-2xl border flex items-center justify-between ${badge(m.pct_flyers)}">
+            <div>
+              <div class="text-xs font-bold">Норма листовок</div>
+              <div class="text-[10px] opacity-80">План: ${m.norm_flyers}</div>
+            </div>
+            <div class="text-base font-extrabold">${m.pct_flyers}%</div>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="p-3 rounded-2xl bg-rose-600/10 border border-rose-500/25">
+              <div class="text-[10px] text-rose-300 font-semibold">Эффективность</div>
+              <div class="text-lg font-extrabold text-white mt-0.5">${m.efficiency}%</div>
+            </div>
+            <div class="p-3 rounded-2xl bg-white/5 border border-white/10">
+              <div class="text-[10px] text-zinc-300 font-semibold">Конверсия в карту</div>
+              <div class="text-lg font-extrabold text-white mt-0.5">${m.card_conv}%</div>
+            </div>
+            <div class="p-3 rounded-2xl bg-white/5 border border-white/10">
+              <div class="text-[10px] text-zinc-400 font-semibold">КПД чеков общий</div>
+              <div class="text-base font-extrabold text-white mt-0.5">${m.kpd_total}%</div>
+            </div>
+            <div class="p-3 rounded-2xl bg-white/5 border border-white/10">
+              <div class="text-[10px] text-zinc-400 font-semibold">КПД чеков от 500 ₽</div>
+              <div class="text-base font-extrabold text-white mt-0.5">${m.kpd_500}%</div>
+            </div>
+          </div>
+          <div class="p-3 rounded-2xl bg-emerald-500/15 border border-emerald-500/35 flex items-center justify-between">
+            <span class="text-xs font-bold text-emerald-300">Опыт за этот отчёт</span>
+            <span class="text-sm font-black text-emerald-400">+${m.xp_earned} XP</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderConsultantCleaning(user) {
+      const tasks = state.data.cleaning_tasks.filter(c => c.employee_id === user.id);
+
+      return `
+        <div class="space-y-3">
+          <div class="bg-[#14141B] border border-white/10 rounded-3xl p-4 flex items-center justify-between">
+            <div>
+              <h2 class="text-base font-extrabold text-white">Зоны уборки</h2>
+              <p class="text-[11px] text-zinc-400">Вовремя: <span class="text-emerald-400 font-bold">+3 кармы</span> • Просрочка: <span class="text-amber-400 font-bold">-5 кармы</span></p>
+            </div>
+            <span class="text-xs font-bold px-3 py-1 rounded-xl bg-white/5 text-zinc-300">${tasks.filter(t => t.completed).length}/${tasks.length}</span>
+          </div>
+
+          ${tasks.length === 0 ? '<div class="bg-[#14141B] rounded-3xl p-8 text-center text-xs text-zinc-400 border border-white/10">На сегодня зон уборки нет 🎉</div>' : tasks.map(t => {
+            const st = getCleaningStatus(t);
+            let cls = 'bg-[#14141B] border-white/10';
+            let badge = 'bg-white/10 text-zinc-300';
+            if (st.key === 'overdue') { cls = 'bg-red-950/60 border-2 border-red-500 pulse-overdue'; badge = 'bg-amber-400 text-zinc-950 font-black'; }
+            else if (st.key === 'soon') { cls = 'bg-amber-950/40 border-2 border-amber-400'; badge = 'bg-amber-400 text-zinc-950 font-bold'; }
+            else if (st.key === 'done') { cls = 'bg-emerald-950/35 border border-emerald-500/35 opacity-85'; badge = 'bg-emerald-500/20 text-emerald-300'; }
+
+            return `
+              <div class="rounded-3xl p-4 border flex items-center justify-between gap-3 ${cls}">
+                <div class="min-w-0">
+                  <div class="text-sm font-extrabold text-white flex items-center gap-1.5 ${t.completed ? 'line-through text-zinc-400' : ''}">
+                    ${st.key === 'overdue' ? '<span class="text-base shrink-0">⚠️</span>' : ''}
+                    <span>${esc(t.zone)}</span>
+                  </div>
+                  <div class="flex items-center gap-2 mt-1.5 flex-wrap">
+                    <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full ${badge}">${st.label}</span>
+                    <span class="text-[11px] text-zinc-400">до ${formatTime(t.deadline)}</span>
+                  </div>
+                </div>
+                ${!t.completed ? `
+                  <button onclick="completeCleaning('${t.id}')"
+                    class="w-11 h-11 rounded-2xl shrink-0 flex items-center justify-center text-lg font-bold transition active:scale-90 ${st.key === 'overdue' ? 'bg-amber-400 text-zinc-950 shadow-lg' : 'bg-gradient-to-r from-red-600 to-rose-600 text-white shadow-md shadow-red-600/30'}">
+                    ✓
+                  </button>
+                ` : `<span class="text-xl shrink-0">✅</span>`}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function renderConsultantRewards(user) {
+      const lvl = getLevelInfo(user.xp);
+      const stats = getEmployeeMonthStats(user);
+      const rewards = state.data.rewards.filter(r => r.active !== false);
+
+      return `
+        <div class="space-y-4">
+          <div>
+            <h2 class="text-base font-extrabold text-white">Награды • Двойной замок 🔐</h2>
+            <p class="text-xs text-zinc-400">Премия открывается только при выполнении обоих условий</p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            ${rewards.map(r => {
+              const hasFin = (Number(r.min_revenue) || 0) > 0;
+              const finOk = !hasFin || stats.monthRevenue >= r.min_revenue;
+              const finPct = hasFin ? Math.min(100, Math.round((stats.monthRevenue / r.min_revenue) * 100)) : 100;
+
+              const karmaOk = user.karma >= (r.min_karma || 0);
+              const lvlOk = lvl.level >= (r.min_level || 1);
+              const gameOk = karmaOk && lvlOk;
+              const gamePct = Math.round(((Math.min(1, user.karma / Math.max(1, r.min_karma || 1)) + Math.min(1, lvl.level / Math.max(1, r.min_level || 1))) / 2) * 100);
+
+              const unlocked = finOk && gameOk;
+
+              return `
+                <div class="bg-[#14141B] rounded-3xl p-4 sm:p-5 border ${unlocked ? 'border-emerald-400/60 shadow-[0_0_20px_rgba(16,185,129,0.18)]' : 'border-white/10'}">
+                  <div class="flex items-center justify-between gap-2 mb-2">
+                    <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full ${r.type === 'money' ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30' : 'bg-rose-600/20 text-rose-300 border border-rose-500/30'}">
+                      ${r.type === 'money' ? '💰 Денежная' : '🎁 Дисциплина'}
+                    </span>
+                    <span class="text-xs font-extrabold ${unlocked ? 'text-emerald-400' : 'text-zinc-400'}">
+                      ${unlocked ? '🔓 Открыто' : '🔒 Закрыто'}
+                    </span>
+                  </div>
+                  <h3 class="text-base font-extrabold text-white">${esc(r.title)}</h3>
+                  <p class="text-xs text-zinc-400 mt-0.5 mb-4">${esc(r.description)}</p>
+
+                  <div class="space-y-2.5">
+                    ${hasFin ? `
+                      <div class="p-3 rounded-2xl bg-[#0A0A0D]/80 border ${finOk ? 'border-emerald-500/35' : 'border-white/10'}">
+                        <div class="flex justify-between text-xs mb-1">
+                          <span class="font-bold text-zinc-300">💵 Финансовый замок</span>
+                          <span class="font-extrabold ${finOk ? 'text-emerald-400' : 'text-amber-300'}">${formatRub(stats.monthRevenue)} / ${formatRub(r.min_revenue)}</span>
+                        </div>
+                        <div class="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                          <div class="h-full rounded-full ${finOk ? 'bg-emerald-500' : 'bg-amber-400'}" style="width:${finPct}%"></div>
+                        </div>
+                      </div>
+                    ` : ''}
+
+                    <div class="p-3 rounded-2xl bg-[#0A0A0D]/80 border ${gameOk ? 'border-emerald-500/35' : 'border-white/10'}">
+                      <div class="flex justify-between text-xs mb-1">
+                        <span class="font-bold text-zinc-300">⚡ Игровой замок</span>
+                        <span class="font-extrabold ${gameOk ? 'text-emerald-400' : 'text-rose-400'}">Карма ${user.karma}/${r.min_karma} • Ур.${lvl.level}/${r.min_level}</span>
+                      </div>
+                      <div class="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                        <div class="h-full rounded-full ${gameOk ? 'bg-emerald-500' : 'bg-gradient-to-r from-red-600 to-rose-500'}" style="width:${gamePct}%"></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. ADMIN PANEL
+    // -------------------------------------------------------------------------
+    function renderAdminShell(admin) {
+      const overdueAll = state.data.cleaning_tasks.filter(c => !c.completed && new Date(c.deadline).getTime() < Date.now()).length;
+      const tabs = [
+        { id: 'pulse', icon: '⚡', label: 'Пульс' },
+        { id: 'team', icon: '👥', label: 'Команда' },
+        { id: 'cleaning', icon: '🧹', label: 'Уборка', badge: overdueAll },
+        { id: 'rewards_rules', icon: '⚙️', label: 'Награды' }
+      ];
+
+      let content = '';
+      if (state.adminTab === 'pulse') content = renderAdminPulse();
+      else if (state.adminTab === 'team') content = renderAdminTeam();
+      else if (state.adminTab === 'cleaning') content = renderAdminCleaning();
+      else if (state.adminTab === 'rewards_rules') content = renderAdminRewardsRules();
+
+      return `
+        <div class="pb-24 md:pb-10">
+          <header class="sticky top-0 z-30 bg-[#0A0A0D]/90 backdrop-blur-md border-b border-white/10">
+            <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-red-600 to-rose-600 flex items-center justify-center text-sm shadow-md shadow-red-600/30">👑</div>
+                <div>
+                  <div class="text-sm font-extrabold text-white leading-none">UNIYA • Руководитель</div>
+                  <div class="mt-1">${renderStatusPill()}</div>
+                </div>
+              </div>
+              <button onclick="logout()" class="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-red-600/20 border border-white/10 text-xs font-bold text-zinc-300">
+                Выйти
+              </button>
+            </div>
+          </header>
+
+          <div class="hidden md:block max-w-5xl mx-auto px-4 pt-4">
+            <div class="grid grid-cols-4 gap-2 p-1.5 rounded-2xl bg-[#14141B] border border-white/10">
+              ${tabs.map(t => `
+                <button onclick="setAdminTab('${t.id}')"
+                  class="py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${state.adminTab === t.id ? 'bg-gradient-to-r from-red-600 to-rose-600 text-white shadow-lg shadow-red-600/30' : 'text-zinc-400 hover:text-white'}">
+                  <span>${t.icon}</span><span>${t.label}</span>
+                  ${t.badge > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] bg-amber-400 text-zinc-950 font-black">⚠️ ${t.badge}</span>` : ''}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <main class="max-w-5xl mx-auto px-4 pt-4">${content}</main>
+
+          <nav class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#14141B]/95 backdrop-blur-lg border-t border-white/10 px-2 py-2">
+            <div class="grid grid-cols-4 gap-1">
+              ${tabs.map(t => `
+                <button onclick="setAdminTab('${t.id}')"
+                  class="relative flex flex-col items-center justify-center py-1.5 rounded-xl transition ${state.adminTab === t.id ? 'text-rose-400 bg-rose-600/15' : 'text-zinc-400'}">
+                  <span class="text-lg leading-none">${t.icon}</span>
+                  <span class="text-[10px] font-bold mt-1">${t.label}</span>
+                  ${t.badge > 0 ? `<span class="absolute top-0.5 right-3 w-4 h-4 rounded-full bg-amber-400 text-zinc-950 text-[9px] font-black flex items-center justify-center">${t.badge}</span>` : ''}
+                </button>
+              `).join('')}
+            </div>
+          </nav>
+        </div>
+      `;
+    }
+
+    function renderAdminPulse() {
+      const consultants = state.data.employees.filter(e => e.role === 'consultant');
+      const reports = state.adminFilterEmp === 'all'
+        ? state.data.reports
+        : state.data.reports.filter(r => r.employee_id === state.adminFilterEmp);
+
+      const totalRev = reports.reduce((s, r) => s + (Number(r.personal_revenue) || 0), 0);
+      const totalSales = reports.reduce((s, r) => s + (Number(r.personal_sales) || 0), 0);
+
+      return `
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3 bg-[#14141B] border border-white/10 rounded-3xl p-4">
+            <div>
+              <h2 class="text-base font-extrabold text-white">Пульс смены и история</h2>
+              <p class="text-xs text-zinc-400">Всего отчётов: ${reports.length} • Выручка: ${formatRub(totalRev)} • Продаж: ${totalSales}</p>
+            </div>
+            <select onchange="setAdminFilterEmp(this.value)"
+              class="px-3.5 py-2 rounded-xl bg-[#0A0A0D] border border-white/10 text-xs font-bold text-white outline-none">
+              <option value="all" ${state.adminFilterEmp === 'all' ? 'selected' : ''}>Все консультанты</option>
+              ${consultants.map(c => `<option value="${c.id}" ${state.adminFilterEmp === c.id ? 'selected' : ''}>${esc(c.name)} ${c.archived ? '(архив)' : ''}</option>`).join('')}
+            </select>
+          </div>
+
+          <div class="bg-[#14141B] border border-white/10 rounded-3xl p-4 overflow-x-auto">
+            <table class="w-full text-left border-collapse min-w-[680px]">
+              <thead>
+                <tr class="border-b border-white/10 text-[10px] font-bold text-zinc-400 uppercase">
+                  <th class="py-2 pr-3">Консультант</th>
+                  <th class="py-2 px-2">Дата / Час</th>
+                  <th class="py-2 px-2">Конс.</th>
+                  <th class="py-2 px-2">Лист.</th>
+                  <th class="py-2 px-2">Карты</th>
+                  <th class="py-2 px-2">Продажи</th>
+                  <th class="py-2 px-2">Выручка</th>
+                  <th class="py-2 pl-2 text-right">Эфф. / КПД500</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-white/5 text-xs">
+                ${reports.map(r => `
+                  <tr class="hover:bg-white/5">
+                    <td class="py-2.5 pr-3 font-bold text-white">${esc(r.employee_name)}</td>
+                    <td class="py-2.5 px-2 text-zinc-400">${formatDate(r.created_at).slice(0,5)} ${esc(r.hour_slot)}</td>
+                    <td class="py-2.5 px-2">${r.consults}/${r.norm_consults}</td>
+                    <td class="py-2.5 px-2">${r.flyers}/${r.norm_flyers}</td>
+                    <td class="py-2.5 px-2">${r.cards_issued}/${r.cards_offered} (${r.card_conv}%)</td>
+                    <td class="py-2.5 px-2 font-bold text-rose-400">${r.personal_sales}</td>
+                    <td class="py-2.5 px-2 font-bold text-white">${formatRub(r.personal_revenue)}</td>
+                    <td class="py-2.5 pl-2 text-right">
+                      <span class="font-bold text-emerald-400">${r.efficiency}%</span>
+                      <span class="text-zinc-600 mx-1">|</span>
+                      <span class="text-zinc-300">${r.kpd_500}%</span>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAdminTeam() {
+      const consultants = state.data.employees.filter(e => e.role === 'consultant');
+
+      return `
+        <div class="space-y-4">
+          <!-- Create Consultant -->
+          <form onsubmit="createConsultant(event)" class="bg-[#14141B] border border-rose-600/30 rounded-3xl p-4 sm:p-5">
+            <h2 class="text-sm font-extrabold text-white mb-3">+ Добавить нового консультанта</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+              <input id="new-emp-name" required placeholder="Имя консультанта"
+                class="sm:col-span-6 px-3.5 py-2.5 rounded-xl bg-[#0A0A0D] border border-white/10 text-sm text-white outline-none focus:border-rose-500" />
+              <input id="new-emp-pin" required maxlength="4" inputmode="numeric" pattern="\\d{4}" placeholder="PIN (4 цифры)"
+                class="sm:col-span-3 px-3.5 py-2.5 rounded-xl bg-[#0A0A0D] border border-white/10 text-sm font-bold text-white tracking-widest outline-none focus:border-rose-500" />
+              <button type="submit" class="sm:col-span-3 py-2.5 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white text-xs font-extrabold transition">
+                Создать
+              </button>
+            </div>
+          </form>
+
+          <!-- Team List -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            ${consultants.map(emp => {
+              const lvl = getLevelInfo(emp.xp);
+              const stats = getEmployeeMonthStats(emp);
+              return `
+                <div class="bg-[#14141B] border ${emp.archived ? 'border-white/5 opacity-60' : 'border-white/10'} rounded-3xl p-4 space-y-3">
+                  <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                      <div class="w-11 h-11 rounded-2xl bg-rose-600/20 border border-rose-500/30 flex items-center justify-center text-xl">${emp.avatar || '✨'}</div>
+                      <div>
+                        <div class="text-sm font-extrabold text-white flex items-center gap-2">
+                          ${esc(emp.name)}
+                          ${emp.archived ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-zinc-700 text-zinc-300">В архиве</span>' : ''}
+                        </div>
+                        <div class="text-[11px] text-zinc-400">PIN: <strong class="text-rose-400">${esc(emp.pin)}</strong> • Ур.${lvl.level} • Карма ${emp.karma}</div>
+                      </div>
+                    </div>
+                    <div class="text-right">
+                      <div class="text-xs font-extrabold text-emerald-400">${formatRub(stats.monthRevenue)}</div>
+                      <div class="text-[10px] text-zinc-400">за месяц</div>
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap gap-2 pt-2 border-t border-white/5">
+                    <button onclick="openStaffModal('${emp.id}', 'karma')" class="px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-300 text-xs font-bold">± Карма</button>
+                    <button onclick="openStaffModal('${emp.id}', 'pin')" class="px-3 py-1.5 rounded-xl bg-rose-600/15 text-rose-300 text-xs font-bold">🔑 PIN</button>
+                    <button onclick="toggleArchiveEmp('${emp.id}')" class="px-3 py-1.5 rounded-xl bg-white/5 text-zinc-300 text-xs font-bold ml-auto">
+                      ${emp.archived ? 'Восстановить' : 'В архив'}
+                    </button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAdminCleaning() {
+      const activeConsultants = state.data.employees.filter(e => e.role === 'consultant' && !e.archived);
+      const tasks = [...state.data.cleaning_tasks].sort((a, b) => Number(a.completed) - Number(b.completed));
+
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <form onsubmit="assignCleaning(event)" class="lg:col-span-5 bg-[#14141B] border border-white/10 rounded-3xl p-4 sm:p-5 space-y-3.5 h-fit">
+            <h2 class="text-sm font-extrabold text-white">🧹 Назначить зону уборки</h2>
+            <select id="adm-cl-emp" class="w-full px-3.5 py-2.5 rounded-xl bg-[#0A0A0D] border border-white/10 text-sm text-white font-semibold">
+              ${activeConsultants.map(e => `<option value="${e.id}">${esc(e.name)}</option>`).join('')}
+            </select>
+            <input id="adm-cl-zone" required placeholder="Шкафы № 13–15 (Брелоки и значки)"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-[#0A0A0D] border border-white/10 text-sm text-white outline-none focus:border-rose-500" />
+            <select id="adm-cl-mins" class="w-full px-3.5 py-2.5 rounded-xl bg-[#0A0A0D] border border-white/10 text-sm text-white">
+              <option value="20">Дедлайн через 20 мин (жёлтый)</option>
+              <option value="60" selected>Дедлайн через 1 час</option>
+              <option value="120">Дедлайн через 2 часа</option>
+              <option value="240">Дедлайн через 4 часа</option>
+            </select>
+            <button type="submit" class="w-full py-3 rounded-2xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white text-xs font-extrabold transition">
+              Назначить задачу
+            </button>
+          </form>
+
+          <div class="lg:col-span-7 space-y-2.5">
+            ${tasks.map(t => {
+              const st = getCleaningStatus(t);
+              const isOver = st.key === 'overdue';
+              return `
+                <div class="p-4 rounded-3xl border flex items-center justify-between gap-3 ${isOver ? 'bg-red-950/60 border-2 border-red-500 pulse-overdue' : 'bg-[#14141B] border-white/10'}">
+                  <div>
+                    <div class="text-xs font-extrabold text-rose-400">${esc(t.employee_name)}</div>
+                    <div class="text-sm font-bold text-white flex items-center gap-1.5 ${t.completed ? 'line-through text-zinc-400' : ''}">
+                      ${isOver ? '<span>⚠️</span>' : ''}<span>${esc(t.zone)}</span>
+                    </div>
+                    <div class="text-[11px] mt-1 ${isOver ? 'text-amber-300 font-bold' : 'text-zinc-400'}">${st.label} • до ${formatTime(t.deadline)}</div>
+                  </div>
+                  <span class="text-lg">${t.completed ? '✅' : isOver ? '🚨' : '⏳'}</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAdminRewardsRules() {
+      return `
+        <div class="space-y-6">
+          <!-- Rewards -->
+          <section class="space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-base font-extrabold text-white">🎁 Награды (Двойной замок)</h2>
+              <button onclick="openRewardModal()" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white text-xs font-bold">+ Награда</button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              ${state.data.rewards.map(r => `
+                <div class="bg-[#14141B] border border-white/10 rounded-3xl p-4 ${r.active === false ? 'opacity-50' : ''}">
+                  <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-sm font-extrabold text-white">${esc(r.title)}</span>
+                    <button onclick="toggleReward('${r.id}')" class="text-[10px] font-bold px-2.5 py-1 rounded-lg ${r.active !== false ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/10 text-zinc-400'}">
+                      ${r.active !== false ? 'Вкл' : 'Выкл'}
+                    </button>
+                  </div>
+                  <div class="text-[11px] text-zinc-400 mb-3">
+                    Выручка ≥ ${formatRub(r.min_revenue)} • Карма ≥ ${r.min_karma} • Ур. ≥ ${r.min_level}
+                  </div>
+                  <button onclick="openRewardModal('${r.id}')" class="px-3 py-1.5 rounded-xl bg-rose-600/15 text-rose-300 text-xs font-bold">Редактировать</button>
+                </div>
+              `).join('')}
+            </div>
+          </section>
+
+          <!-- Rules & Quizzes -->
+          <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <form onsubmit="addRule(event)" class="lg:col-span-5 bg-[#14141B] border border-white/10 rounded-3xl p-4 space-y-2.5 h-fit">
+              <h3 class="text-sm font-extrabold text-white">📜 Добавить вопрос по правилам</h3>
+              <input id="rl-cat" required placeholder="Категория (напр. Касса)" class="w-full px-3 py-2 rounded-xl bg-[#0A0A0D] border border-white/10 text-xs text-white" />
+              <input id="rl-title" required placeholder="Заголовок правила" class="w-full px-3 py-2 rounded-xl bg-[#0A0A0D] border border-white/10 text-xs text-white" />
+              <textarea id="rl-thesis" required rows="2" placeholder="Короткий тезис..." class="w-full px-3 py-2 rounded-xl bg-[#0A0A0D] border border-white/10 text-xs text-white"></textarea>
+              <input id="rl-q" required placeholder="Вопрос" class="w-full px-3 py-2 rounded-xl bg-[#0A0A0D] border border-white/10 text-xs text-white" />
+              <input id="rl-o1" required placeholder="Вариант 1" class="w-full px-3 py-2 rounded-xl bg-[#0A0A0D] border border-white/10 text-xs text-white" />
+              <input id="rl-o2" required placeholder="Вариант 2" class="w-full px-3 py-2 rounded-xl bg-[#0A0A0D] border border-white/10 text-xs text-white" />
+              <input id="rl-o3" required placeholder="Вариант 3" class="w-full px-3 py-2 rounded-xl bg-[#0A0A0D] border border-white/10 text-xs text-white" />
+              <select id="rl-c" class="w-full px-3 py-2 rounded-xl bg-[#0A0A0D] border border-white/10 text-xs text-white">
+                <option value="0">Верный: Вариант 1</option>
+                <option value="1">Верный: Вариант 2</option>
+                <option value="2">Верный: Вариант 3</option>
+              </select>
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white text-xs font-extrabold">Добавить правило</button>
+            </form>
+
+            <div class="lg:col-span-7 space-y-2.5">
+              ${state.data.rules.map(r => `
+                <div class="bg-[#14141B] border border-white/10 rounded-2xl p-3.5 flex items-start justify-between gap-3">
+                  <div>
+                    <div class="text-[10px] font-bold text-rose-400">${esc(r.category)}</div>
+                    <div class="text-xs font-extrabold text-white">${esc(r.title)}</div>
+                    <div class="text-[11px] text-zinc-400 mt-1">${esc(r.question)}</div>
+                  </div>
+                  <button onclick="deleteRuleConfirm('${r.id}')" class="px-2.5 py-1 rounded-lg bg-red-600/15 text-red-400 text-[11px] font-bold shrink-0">Удалить</button>
+                </div>
+              `).join('')}
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    // Refresh countdowns every 30s
+    setInterval(() => {
+      if (state.sessionUserId && (state.consultantTab === 'cleaning' || state.adminTab === 'cleaning')) {
+        renderApp();
+      }
+    }, 30000);
+
+    // Boot
+    loadData();
+  </script>
+</body>
+</html>
