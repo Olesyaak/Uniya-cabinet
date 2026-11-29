@@ -145,8 +145,8 @@
     // Вставьте ваши ключи из Supabase (Settings -> API), чтобы включить облачную базу.
     // Если оставить пустыми — приложение автоматически работает в Демо-режиме (localStorage).
     // =========================================================================
-    const SUPABASE_URL = '';
-    const SUPABASE_ANON_KEY = '';
+    const SUPABASE_URL = 'https://yxdgqtpbbzaohcfzzlvv.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_rk0EWo3nscvYDNff0MSqyA_ECH2bwJy';
 
     const IS_SUPABASE = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase);
     const sb = IS_SUPABASE ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
