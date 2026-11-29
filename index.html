@@ -163,10 +163,13 @@
       { level: 5, title: 'Сэнсэй UNIYA', minXp: 7000, badge: '🦊' }
     ];
 
+    const SHIFT_OPEN_HOUR = 10;
+    const SHIFT_CLOSE_HOUR = 22;
+
     const HOUR_SLOTS = [
       '10:00–11:00', '11:00–12:00', '12:00–13:00', '13:00–14:00',
       '14:00–15:00', '15:00–16:00', '16:00–17:00', '17:00–18:00',
-      '18:00–19:00', '19:00–20:00', '20:00–21:00'
+      '18:00–19:00', '19:00–20:00', '20:00–21:00', '21:00–22:00'
     ];
 
     const AVATARS = ['🦊', '⚡', '🌸', '🐉', '🎮', '🌟', '🐱', '🔥'];
@@ -209,8 +212,61 @@
 
     function getCurrentHourSlot() {
       const h = new Date().getHours();
-      if (h >= 10 && h <= 20) return `${h}:00–${h + 1}:00`;
-      return '13:00–14:00';
+      if (h >= SHIFT_OPEN_HOUR && h < SHIFT_CLOSE_HOUR) return `${h}:00–${h + 1}:00`;
+      return '10:00–11:00';
+    }
+
+    function isOutsideShiftHours(nowDate = new Date()) {
+      const h = nowDate.getHours();
+      return h < SHIFT_OPEN_HOUR || h >= SHIFT_CLOSE_HOUR;
+    }
+
+    function getEffectiveShiftStart(nowDate = new Date()) {
+      const dt = new Date(nowDate.getTime());
+      const h = dt.getHours();
+      if (h < SHIFT_OPEN_HOUR) {
+        dt.setHours(SHIFT_OPEN_HOUR, 0, 0, 0);
+        return dt;
+      }
+      if (h >= SHIFT_CLOSE_HOUR) {
+        dt.setDate(dt.getDate() + 1);
+        dt.setHours(SHIFT_OPEN_HOUR, 0, 0, 0);
+        return dt;
+      }
+      return dt;
+    }
+
+    function toLocalDatetimeInputValue(date) {
+      const dt = new Date(date);
+      const y = dt.getFullYear();
+      const m = String(dt.getMonth() + 1).padStart(2, '0');
+      const d = String(dt.getDate()).padStart(2, '0');
+      const hh = String(dt.getHours()).padStart(2, '0');
+      const mm = String(dt.getMinutes()).padStart(2, '0');
+      return `${y}-${m}-${d}T${hh}:${mm}`;
+    }
+
+    function formatDuration(totalMins) {
+      const mins = Math.max(0, Math.round(totalMins));
+      const days = Math.floor(mins / 1440);
+      const hrs = Math.floor((mins % 1440) / 60);
+      const rem = mins % 60;
+      if (days > 0) return hrs > 0 ? `${days} д ${hrs} ч` : `${days} д`;
+      if (hrs > 0) return rem > 0 ? `${hrs} ч ${rem} мин` : `${hrs} ч`;
+      return `${rem} мин`;
+    }
+
+    function formatDeadline(d) {
+      const dt = new Date(d);
+      const isToday = formatDate(dt) === formatDate(Date.now());
+      return isToday ? `до ${formatTime(dt)}` : `до ${formatDate(dt).slice(0, 5)} в ${formatTime(dt)}`;
+    }
+
+    function isTaskOverdue(task) {
+      if (task.completed) return false;
+      const now = Date.now();
+      if (task.starts_at && new Date(task.starts_at).getTime() > now) return false;
+      return new Date(task.deadline).getTime() < now;
     }
 
     // =========================================================================
@@ -487,12 +543,18 @@
       if (task.completed) {
         return { key: 'done', label: task.overdue_at_done ? 'Выполнено с опозданием' : 'Выполнено вовремя' };
       }
-      const diffMins = Math.round((new Date(task.deadline).getTime() - Date.now()) / 60000);
-      if (diffMins < 0) return { key: 'overdue', label: `ПРОСРОЧЕНО на ${Math.abs(diffMins)} мин!` };
+      const now = Date.now();
+      const startsAtMs = task.starts_at ? new Date(task.starts_at).getTime() : 0;
+      if (startsAtMs > now) {
+        const startDt = new Date(startsAtMs);
+        const isToday = formatDate(startDt) === formatDate(now);
+        const whenLabel = isToday ? `сегодня с ${formatTime(startDt)}` : `${formatDate(startDt).slice(0, 5)} с ${formatTime(startDt)}`;
+        return { key: 'scheduled', label: `Ожидает смены • старт ${whenLabel}` };
+      }
+      const diffMins = Math.round((new Date(task.deadline).getTime() - now) / 60000);
+      if (diffMins < 0) return { key: 'overdue', label: `ПРОСРОЧЕНО на ${formatDuration(Math.abs(diffMins))}!` };
       if (diffMins <= 30) return { key: 'soon', label: `Скоро дедлайн • ${diffMins} мин` };
-      const hrs = Math.floor(diffMins / 60);
-      const rem = diffMins % 60;
-      return { key: 'calm', label: hrs > 0 ? `Осталось ${hrs} ч ${rem} мин` : `Осталось ${rem} мин` };
+      return { key: 'calm', label: `Осталось ${formatDuration(diffMins)}` };
     }
 
     function formatRub(n) {
@@ -923,27 +985,74 @@
       await quickKarma(empId, delta, reason);
     }
 
+    function setCleaningPreset(mode) {
+      const input = document.getElementById('adm-cl-deadline');
+      if (!input) return;
+      const start = getEffectiveShiftStart(new Date());
+      let target;
+      if (mode === 'eod') {
+        target = new Date(start.getTime());
+        target.setHours(SHIFT_CLOSE_HOUR, 0, 0, 0);
+        if (target.getTime() <= start.getTime()) {
+          target.setDate(target.getDate() + 1);
+        }
+      } else {
+        target = new Date(start.getTime() + (Number(mode) || 60) * 60000);
+      }
+      input.value = toLocalDatetimeInputValue(target);
+    }
+
     async function assignCleaning(e) {
       e.preventDefault();
       const empId = document.getElementById('adm-cl-emp').value;
       const emp = state.data.employees.find(x => x.id === empId);
       const zone = document.getElementById('adm-cl-zone').value.trim();
-      const mins = Number(document.getElementById('adm-cl-mins').value) || 60;
-      if (!emp || !zone) return;
+      const deadlineVal = document.getElementById('adm-cl-deadline').value;
+      if (!emp || !zone || !deadlineVal) {
+        showToast('Заполните сотрудника, зону и дедлайн', 'warning');
+        return;
+      }
 
-      await dbUpsert('cleaning_tasks', {
+      const now = new Date();
+      const startsAt = getEffectiveShiftStart(now);
+      const deadlineDate = new Date(deadlineVal);
+
+      if (isNaN(deadlineDate.getTime())) {
+        showToast('Некорректная дата дедлайна', 'warning');
+        return;
+      }
+      if (deadlineDate.getTime() <= startsAt.getTime()) {
+        showToast(`Дедлайн должен быть позже старта смены (${formatDate(startsAt).slice(0, 5)} в ${formatTime(startsAt)})`, 'warning');
+        return;
+      }
+
+      const ok = await dbUpsert('cleaning_tasks', {
         id: 'cl_' + Date.now(),
         employee_id: emp.id,
         employee_name: emp.name,
         zone,
-        deadline: new Date(Date.now() + mins * 60000).toISOString(),
+        starts_at: startsAt.toISOString(),
+        deadline: deadlineDate.toISOString(),
         completed: false,
         completed_at: null,
         overdue_at_done: false
       });
+      if (!ok) return;
+
       document.getElementById('adm-cl-zone').value = '';
-      showToast(`Уборка назначена: ${emp.name}`, 'success');
+      const scheduledMsg = startsAt.getTime() > now.getTime()
+        ? `Уборка назначена (${emp.name}) • старт ${formatDate(startsAt).slice(0, 5)} в ${formatTime(startsAt)}`
+        : `Уборка назначена: ${emp.name}`;
+      showToast(scheduledMsg, 'success');
       renderApp();
+    }
+
+    function deleteCleaningConfirm(id) {
+      openConfirm('Удалить задачу по уборке?', 'Задача исчезнет у консультанта и из списка руководителя.', async () => {
+        await dbDelete('cleaning_tasks', id);
+        showToast('Задача удалена', 'info');
+        renderApp();
+      });
     }
 
     function openRewardModal(id = null) {
@@ -1199,7 +1308,7 @@
     // 2. CONSULTANT SHELL & TABS
     // -------------------------------------------------------------------------
     function renderConsultantShell(user) {
-      const overdueCount = state.data.cleaning_tasks.filter(c => c.employee_id === user.id && !c.completed && new Date(c.deadline).getTime() < Date.now()).length;
+      const overdueCount = state.data.cleaning_tasks.filter(c => c.employee_id === user.id && isTaskOverdue(c)).length;
       const tabs = [
         { id: 'profile', icon: '👤', label: 'Профиль' },
         { id: 'report', icon: '📊', label: 'Отчёт' },
@@ -1502,18 +1611,19 @@
             let badge = 'bg-white/10 text-zinc-300';
             if (st.key === 'overdue') { cls = 'bg-red-950/60 border-2 border-red-500 pulse-overdue'; badge = 'bg-amber-400 text-zinc-950 font-black'; }
             else if (st.key === 'soon') { cls = 'bg-amber-950/40 border-2 border-amber-400'; badge = 'bg-amber-400 text-zinc-950 font-bold'; }
+            else if (st.key === 'scheduled') { cls = 'bg-indigo-950/35 border border-indigo-500/35'; badge = 'bg-indigo-500/20 text-indigo-300'; }
             else if (st.key === 'done') { cls = 'bg-emerald-950/35 border border-emerald-500/35 opacity-85'; badge = 'bg-emerald-500/20 text-emerald-300'; }
 
             return `
               <div class="rounded-3xl p-4 border flex items-center justify-between gap-3 ${cls}">
                 <div class="min-w-0">
                   <div class="text-sm font-extrabold text-white flex items-center gap-1.5 ${t.completed ? 'line-through text-zinc-400' : ''}">
-                    ${st.key === 'overdue' ? '<span class="text-base shrink-0">⚠️</span>' : ''}
+                    ${st.key === 'overdue' ? '<span class="text-base shrink-0">⚠️</span>' : st.key === 'scheduled' ? '<span class="text-base shrink-0">🕒</span>' : ''}
                     <span>${esc(t.zone)}</span>
                   </div>
                   <div class="flex items-center gap-2 mt-1.5 flex-wrap">
                     <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full ${badge}">${st.label}</span>
-                    <span class="text-[11px] text-zinc-400">до ${formatTime(t.deadline)}</span>
+                    <span class="text-[11px] text-zinc-400">${formatDeadline(t.deadline)}</span>
                   </div>
                 </div>
                 ${!t.completed ? `
@@ -1602,7 +1712,7 @@
     // 3. ADMIN PANEL
     // -------------------------------------------------------------------------
     function renderAdminShell(admin) {
-      const overdueAll = state.data.cleaning_tasks.filter(c => !c.completed && new Date(c.deadline).getTime() < Date.now()).length;
+      const overdueAll = state.data.cleaning_tasks.filter(c => isTaskOverdue(c)).length;
       const tabs = [
         { id: 'pulse', icon: '⚡', label: 'Пульс' },
         { id: 'team', icon: '👥', label: 'Команда' },
@@ -1784,41 +1894,76 @@
     function renderAdminCleaning() {
       const activeConsultants = state.data.employees.filter(e => e.role === 'consultant' && !e.archived);
       const tasks = [...state.data.cleaning_tasks].sort((a, b) => Number(a.completed) - Number(b.completed));
+      const now = new Date();
+      const shiftStart = getEffectiveShiftStart(now);
+      const outsideShift = isOutsideShiftHours(now);
+      const defaultDeadline = new Date(shiftStart.getTime() + 120 * 60000);
 
       return `
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
           <form onsubmit="assignCleaning(event)" class="lg:col-span-5 bg-[#14141B] border border-white/10 rounded-3xl p-4 sm:p-5 space-y-3.5 h-fit">
-            <h2 class="text-sm font-extrabold text-white">🧹 Назначить зону уборки</h2>
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-sm font-extrabold text-white">🧹 Назначить зону уборки</h2>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/5 text-zinc-400">Смена 10:00–22:00</span>
+            </div>
+
+            ${outsideShift ? `
+              <div class="p-3 rounded-2xl bg-indigo-500/15 border border-indigo-500/35 text-[11px] text-indigo-200 leading-snug">
+                🌙 Сейчас нерабочее время — задача начнёт действовать с открытия смены: <strong>${formatDate(shiftStart).slice(0, 5)} в 10:00</strong>.
+              </div>
+            ` : ''}
+
             <select id="adm-cl-emp" class="w-full px-3.5 py-2.5 rounded-xl bg-[#0A0A0D] border border-white/10 text-sm text-white font-semibold">
               ${activeConsultants.map(e => `<option value="${e.id}">${esc(e.name)}</option>`).join('')}
             </select>
+
             <input id="adm-cl-zone" required placeholder="Шкафы № 13–15 (Брелоки и значки)"
               class="w-full px-3.5 py-2.5 rounded-xl bg-[#0A0A0D] border border-white/10 text-sm text-white outline-none focus:border-rose-500" />
-            <select id="adm-cl-mins" class="w-full px-3.5 py-2.5 rounded-xl bg-[#0A0A0D] border border-white/10 text-sm text-white">
-              <option value="20">Дедлайн через 20 мин (жёлтый)</option>
-              <option value="60" selected>Дедлайн через 1 час</option>
-              <option value="120">Дедлайн через 2 часа</option>
-              <option value="240">Дедлайн через 4 часа</option>
-            </select>
+
+            <div>
+              <label class="block text-[11px] font-semibold text-zinc-400 mb-1.5">Дедлайн (любая дата и время)</label>
+              <input id="adm-cl-deadline" type="datetime-local" required
+                value="${toLocalDatetimeInputValue(defaultDeadline)}"
+                style="color-scheme: dark;"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-[#0A0A0D] border border-white/10 focus:border-rose-500 text-sm font-bold text-white outline-none" />
+              <div class="grid grid-cols-4 gap-1.5 mt-2">
+                <button type="button" onclick="setCleaningPreset(60)" class="py-1.5 rounded-lg bg-white/5 hover:bg-rose-600/20 border border-white/10 text-[11px] font-bold text-zinc-300 hover:text-white transition">+1 ч</button>
+                <button type="button" onclick="setCleaningPreset(120)" class="py-1.5 rounded-lg bg-white/5 hover:bg-rose-600/20 border border-white/10 text-[11px] font-bold text-zinc-300 hover:text-white transition">+2 ч</button>
+                <button type="button" onclick="setCleaningPreset(240)" class="py-1.5 rounded-lg bg-white/5 hover:bg-rose-600/20 border border-white/10 text-[11px] font-bold text-zinc-300 hover:text-white transition">+4 ч</button>
+                <button type="button" onclick="setCleaningPreset('eod')" class="py-1.5 rounded-lg bg-white/5 hover:bg-rose-600/20 border border-white/10 text-[11px] font-bold text-zinc-300 hover:text-white transition">До 22:00</button>
+              </div>
+              <p class="text-[10px] text-zinc-500 mt-1.5">Быстрые кнопки считают время от ${outsideShift ? 'открытия смены (10:00)' : 'текущего момента'}.</p>
+            </div>
+
             <button type="submit" class="w-full py-3 rounded-2xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white text-xs font-extrabold transition">
               Назначить задачу
             </button>
           </form>
 
           <div class="lg:col-span-7 space-y-2.5">
-            ${tasks.map(t => {
+            ${tasks.length === 0 ? '<div class="bg-[#14141B] border border-white/10 rounded-3xl p-8 text-center text-xs text-zinc-400">Задач по уборке пока нет</div>' : tasks.map(t => {
               const st = getCleaningStatus(t);
               const isOver = st.key === 'overdue';
+              const isSched = st.key === 'scheduled';
+              const cardCls = isOver
+                ? 'bg-red-950/60 border-2 border-red-500 pulse-overdue'
+                : isSched
+                  ? 'bg-indigo-950/35 border border-indigo-500/35'
+                  : 'bg-[#14141B] border-white/10';
               return `
-                <div class="p-4 rounded-3xl border flex items-center justify-between gap-3 ${isOver ? 'bg-red-950/60 border-2 border-red-500 pulse-overdue' : 'bg-[#14141B] border-white/10'}">
-                  <div>
+                <div class="p-4 rounded-3xl border flex items-center justify-between gap-3 ${cardCls}">
+                  <div class="min-w-0">
                     <div class="text-xs font-extrabold text-rose-400">${esc(t.employee_name)}</div>
                     <div class="text-sm font-bold text-white flex items-center gap-1.5 ${t.completed ? 'line-through text-zinc-400' : ''}">
-                      ${isOver ? '<span>⚠️</span>' : ''}<span>${esc(t.zone)}</span>
+                      ${isOver ? '<span>⚠️</span>' : isSched ? '<span>🕒</span>' : ''}<span>${esc(t.zone)}</span>
                     </div>
-                    <div class="text-[11px] mt-1 ${isOver ? 'text-amber-300 font-bold' : 'text-zinc-400'}">${st.label} • до ${formatTime(t.deadline)}</div>
+                    <div class="text-[11px] mt-1 ${isOver ? 'text-amber-300 font-bold' : isSched ? 'text-indigo-300 font-semibold' : 'text-zinc-400'}">${st.label} • ${formatDeadline(t.deadline)}</div>
                   </div>
-                  <span class="text-lg">${t.completed ? '✅' : isOver ? '🚨' : '⏳'}</span>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <span class="text-lg">${t.completed ? '✅' : isOver ? '🚨' : isSched ? '🕒' : '⏳'}</span>
+                    <button onclick="deleteCleaningConfirm('${t.id}')" title="Удалить задачу"
+                      class="w-7 h-7 rounded-lg bg-white/5 hover:bg-red-600/25 text-zinc-400 hover:text-red-300 text-xs font-bold flex items-center justify-center transition">✕</button>
+                  </div>
                 </div>
               `;
             }).join('')}
