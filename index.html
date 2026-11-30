@@ -165,6 +165,14 @@
 
     const SHIFT_OPEN_HOUR = 10;
     const SHIFT_CLOSE_HOUR = 22;
+    const CHECKIN_DEADLINE_HOUR = 9;
+    const CHECKIN_DEADLINE_MIN = 40;
+    const FULL_SHIFT_HOURS = 12;
+    const FULL_LUNCH_MINUTES = 60;
+    const FIRST_BREAK_HOUR = 11;
+    const FIRST_BREAK_MIN = 30;
+    const BREAK_MAX_MINUTES = 15;
+    const BREAK_COOLDOWN_MINUTES = 120;
 
     const HOUR_SLOTS = [
       '10:00–11:00', '11:00–12:00', '12:00–13:00', '13:00–14:00',
@@ -183,9 +191,12 @@
         reports: [],
         cleaning_tasks: [],
         rewards: [],
-        rules: []
+        rules: [],
+        shift_logs: []
       },
       sessionUserId: null,
+      checkinHours: 12,
+      checkinIsOpening: true,
       loginTargetId: null,
       pinBuffer: '',
       pinError: false,
@@ -268,6 +279,254 @@
       if (task.starts_at && new Date(task.starts_at).getTime() > now) return false;
       return new Date(task.deadline).getTime() < now;
     }
+
+    // =========================================================================
+    // SHIFT, LUNCH & BREAK HELPERS
+    // =========================================================================
+    function getLocalDateKey(d = new Date()) {
+      const dt = new Date(d);
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    }
+
+    function calcLunchLimit(hours) {
+      const h = Math.max(1, Math.min(24, Number(hours) || FULL_SHIFT_HOURS));
+      return Math.round((h / FULL_SHIFT_HOURS) * FULL_LUNCH_MINUTES);
+    }
+
+    function getTodayShift(empId) {
+      const today = getLocalDateKey();
+      return (state.data.shift_logs || []).find(s => s.employee_id === empId && s.shift_date === today) || null;
+    }
+
+    function getLunchUsedMinutes(shift, includeActive = true) {
+      if (!shift) return 0;
+      const sessions = Array.isArray(shift.lunch_sessions) ? shift.lunch_sessions : [];
+      let total = 0;
+      for (const s of sessions) {
+        if (s.end) {
+          total += Number(s.minutes) || 0;
+        } else if (includeActive && s.start) {
+          total += Math.max(0, Math.floor((Date.now() - new Date(s.start).getTime()) / 60000));
+        }
+      }
+      return total;
+    }
+
+    function getActiveSessionElapsed(sessions) {
+      if (!Array.isArray(sessions)) return 0;
+      const active = sessions.find(s => s.start && !s.end);
+      if (!active) return 0;
+      return Math.max(0, Math.floor((Date.now() - new Date(active.start).getTime()) / 60000));
+    }
+
+    function getBreakAvailability(shift) {
+      const now = new Date();
+      const firstAllowed = new Date(now.getFullYear(), now.getMonth(), now.getDate(), FIRST_BREAK_HOUR, FIRST_BREAK_MIN, 0, 0);
+      if (now.getTime() < firstAllowed.getTime()) {
+        const minsLeft = Math.ceil((firstAllowed.getTime() - now.getTime()) / 60000);
+        return { allowed: false, reason: `Первый перерыв с 11:30 (через ${formatDuration(minsLeft)})` };
+      }
+      const breaks = Array.isArray(shift?.break_sessions) ? shift.break_sessions : [];
+      const finished = breaks.filter(b => b.end);
+      if (finished.length > 0) {
+        const lastEndMs = Math.max(...finished.map(b => new Date(b.end).getTime()));
+        const nextAllowedMs = lastEndMs + BREAK_COOLDOWN_MINUTES * 60000;
+        if (now.getTime() < nextAllowedMs) {
+          const minsLeft = Math.ceil((nextAllowedMs - now.getTime()) / 60000);
+          return { allowed: false, reason: `Доступен с ${formatTime(nextAllowedMs)} (через ${formatDuration(minsLeft)})` };
+        }
+      }
+      return { allowed: true, reason: 'Доступен (до 15 мин)' };
+    }
+
+    function setCheckinHours(val) {
+      const h = Math.max(1, Math.min(16, Number(val) || 12));
+      state.checkinHours = h;
+      if (h >= FULL_SHIFT_HOURS) {
+        state.checkinIsOpening = true;
+      }
+      renderApp();
+    }
+
+    function toggleCheckinOpening(checked) {
+      state.checkinIsOpening = Boolean(checked);
+      renderApp();
+    }
+
+    async function checkInShift() {
+      const user = state.data.employees.find(e => e.id === state.sessionUserId);
+      if (!user) return;
+      if (getTodayShift(user.id)) {
+        showToast('Вы уже отметились на смене сегодня', 'info');
+        return;
+      }
+
+      const now = new Date();
+      const todayKey = getLocalDateKey(now);
+      const hours = Math.max(1, Math.min(16, Number(state.checkinHours) || FULL_SHIFT_HOURS));
+      const isOpening = hours >= FULL_SHIFT_HOURS ? true : Boolean(state.checkinIsOpening);
+      const lunchLimit = calcLunchLimit(hours);
+
+      let lateMinutes = 0;
+      let karmaDelta = 0;
+
+      if (isOpening) {
+        const deadline = new Date(now.getFullYear(), now.getMonth(), now.getDate(), CHECKIN_DEADLINE_HOUR, CHECKIN_DEADLINE_MIN, 59, 999);
+        if (now.getTime() <= deadline.getTime()) {
+          lateMinutes = 0;
+          karmaDelta = 2;
+        } else {
+          const base = new Date(now.getFullYear(), now.getMonth(), now.getDate(), CHECKIN_DEADLINE_HOUR, CHECKIN_DEADLINE_MIN, 0, 0);
+          lateMinutes = Math.max(1, Math.floor((now.getTime() - base.getTime()) / 60000));
+          if (lateMinutes <= 10) karmaDelta = -5;       // 09:41 – 09:50
+          else if (lateMinutes <= 20) karmaDelta = -10; // 09:51 – 10:00
+          else karmaDelta = -15;                        // после 10:00
+        }
+      }
+
+      const record = {
+        id: `shift_${user.id}_${todayKey}`,
+        employee_id: user.id,
+        employee_name: user.name,
+        shift_date: todayKey,
+        check_in_at: now.toISOString(),
+        check_out_at: null,
+        shift_hours: hours,
+        is_opening_shift: isOpening,
+        late_minutes: lateMinutes,
+        checkin_karma: karmaDelta,
+        lunch_limit_min: lunchLimit,
+        lunch_sessions: [],
+        break_sessions: [],
+        status: 'working'
+      };
+
+      const ok = await dbUpsert('shift_logs', record);
+      if (!ok) return;
+
+      if (karmaDelta !== 0) {
+        const nextKarma = Math.min(100, Math.max(0, (Number(user.karma) || 50) + karmaDelta));
+        await dbUpdate('employees', user.id, { karma: nextKarma });
+      }
+
+      if (!isOpening) {
+        showToast(`Смена открыта (${hours} ч, обед ${lunchLimit} мин)`, 'success');
+      } else if (lateMinutes === 0) {
+        showToast(`Вы пришли вовремя! +2 к карме (обед ${lunchLimit} мин)`, 'success');
+      } else {
+        showToast(`Опоздание на ${lateMinutes} мин (${karmaDelta} к карме)`, 'warning');
+      }
+      renderApp();
+    }
+
+    async function startLunch() {
+      const user = state.data.employees.find(e => e.id === state.sessionUserId);
+      const shift = user ? getTodayShift(user.id) : null;
+      if (!shift || shift.status !== 'working') return;
+
+      const sessions = [...(Array.isArray(shift.lunch_sessions) ? shift.lunch_sessions : [])];
+      sessions.push({ start: new Date().toISOString(), end: null, minutes: 0 });
+      const ok = await dbUpdate('shift_logs', shift.id, { status: 'lunch', lunch_sessions: sessions });
+      if (ok) {
+        showToast('Обед начался. Приятного аппетита!', 'info');
+        renderApp();
+      }
+    }
+
+    async function endLunch() {
+      const user = state.data.employees.find(e => e.id === state.sessionUserId);
+      const shift = user ? getTodayShift(user.id) : null;
+      if (!shift || shift.status !== 'lunch') return;
+
+      const now = new Date();
+      const sessions = [...(Array.isArray(shift.lunch_sessions) ? shift.lunch_sessions : [])];
+      const activeIdx = sessions.findIndex(s => s.start && !s.end);
+      let mins = 0;
+      if (activeIdx >= 0) {
+        mins = Math.max(1, Math.round((now.getTime() - new Date(sessions[activeIdx].start).getTime()) / 60000));
+        sessions[activeIdx] = { ...sessions[activeIdx], end: now.toISOString(), minutes: mins };
+      }
+
+      const totalUsed = sessions.reduce((sum, s) => sum + (Number(s.minutes) || 0), 0);
+      const limit = Number(shift.lunch_limit_min) || calcLunchLimit(shift.shift_hours);
+      const isOver = totalUsed > limit;
+
+      const ok = await dbUpdate('shift_logs', shift.id, { status: 'working', lunch_sessions: sessions });
+      if (!ok) return;
+
+      if (isOver) {
+        const nextKarma = Math.max(0, (Number(user.karma) || 50) - 5);
+        await dbUpdate('employees', user.id, { karma: nextKarma });
+        showToast(`Обед завершён (+${mins} мин). Превышен лимит ${limit} мин! (-5 кармы)`, 'warning');
+      } else {
+        showToast(`Возвращение с обеда (+${mins} мин). Осталось ${limit - totalUsed} мин`, 'success');
+      }
+      renderApp();
+    }
+
+    async function startBreak() {
+      const user = state.data.employees.find(e => e.id === state.sessionUserId);
+      const shift = user ? getTodayShift(user.id) : null;
+      if (!shift || shift.status !== 'working') return;
+
+      const avail = getBreakAvailability(shift);
+      if (!avail.allowed) {
+        showToast(avail.reason, 'warning');
+        return;
+      }
+
+      const breaks = [...(Array.isArray(shift.break_sessions) ? shift.break_sessions : [])];
+      breaks.push({ start: new Date().toISOString(), end: null, minutes: 0, overdue: false });
+      const ok = await dbUpdate('shift_logs', shift.id, { status: 'break', break_sessions: breaks });
+      if (ok) {
+        showToast('Перерыв начался (максимум 15 минут)', 'info');
+        renderApp();
+      }
+    }
+
+    async function endBreak() {
+      const user = state.data.employees.find(e => e.id === state.sessionUserId);
+      const shift = user ? getTodayShift(user.id) : null;
+      if (!shift || shift.status !== 'break') return;
+
+      const now = new Date();
+      const breaks = [...(Array.isArray(shift.break_sessions) ? shift.break_sessions : [])];
+      const activeIdx = breaks.findIndex(b => b.start && !b.end);
+      let mins = 0;
+      let isOver = false;
+      if (activeIdx >= 0) {
+        mins = Math.max(1, Math.round((now.getTime() - new Date(breaks[activeIdx].start).getTime()) / 60000));
+        isOver = mins > BREAK_MAX_MINUTES;
+        breaks[activeIdx] = { ...breaks[activeIdx], end: now.toISOString(), minutes: mins, overdue: isOver };
+      }
+
+      const ok = await dbUpdate('shift_logs', shift.id, { status: 'working', break_sessions: breaks });
+      if (!ok) return;
+
+      if (isOver) {
+        const nextKarma = Math.max(0, (Number(user.karma) || 50) - 5);
+        await dbUpdate('employees', user.id, { karma: nextKarma });
+        showToast(`Перерыв затянулся (${mins} мин из 15)! -5 кармы`, 'warning');
+      } else {
+        showToast(`Возвращение с перерыва (${mins} мин). Следующий через 2 часа`, 'success');
+      }
+      renderApp();
+    }
+
+    function finishShiftConfirm() {
+      const user = state.data.employees.find(e => e.id === state.sessionUserId);
+      const shift = user ? getTodayShift(user.id) : null;
+      if (!shift || shift.status !== 'working') return;
+      openConfirm('Завершить смену?', 'Время ухода зафиксируется в журнале руководителя.', async () => {
+        await dbUpdate('shift_logs', shift.id, {
+          status: 'finished',
+          check_out_at: new Date().toISOString()
+        });
+        showToast('Смена завершена. Хорошего отдыха!', 'success');
+        renderApp();
+      });
+    }
+
 
     // =========================================================================
     // DEMO SEED DATA
@@ -363,7 +622,8 @@
             ],
             correct_index: 1
           }
-        ]
+        ],
+        shift_logs: []
       };
     }
 
@@ -373,12 +633,13 @@
     async function loadData() {
       if (IS_SUPABASE) {
         try {
-          const [emp, rep, cl, rw, rl] = await Promise.all([
+          const [emp, rep, cl, rw, rl, sh] = await Promise.all([
             sb.from('employees').select('*').order('name'),
             sb.from('reports').select('*').order('created_at', { ascending: false }),
             sb.from('cleaning_tasks').select('*').order('deadline', { ascending: true }),
             sb.from('rewards').select('*').order('min_revenue', { ascending: false }),
-            sb.from('rules').select('*')
+            sb.from('rules').select('*'),
+            sb.from('shift_logs').select('*').order('check_in_at', { ascending: false })
           ]);
           if (emp.error) throw emp.error;
           state.data.employees = emp.data || [];
@@ -386,6 +647,7 @@
           state.data.cleaning_tasks = cl.data || [];
           state.data.rewards = rw.data || [];
           state.data.rules = rl.data || [];
+          state.data.shift_logs = (!sh.error && sh.data) ? sh.data : [];
         } catch (err) {
           console.error('Supabase load error:', err);
           showToast('Ошибка загрузки Supabase. Проверьте таблицы.', 'error');
@@ -395,6 +657,7 @@
         if (raw) {
           try {
             state.data = JSON.parse(raw);
+            if (!Array.isArray(state.data.shift_logs)) state.data.shift_logs = [];
           } catch {
             state.data = createDemoSeed();
             persistLocal();
@@ -1373,6 +1636,173 @@
       `;
     }
 
+
+    function renderConsultantShiftCard(user) {
+      const shift = getTodayShift(user.id);
+
+      if (!shift) {
+        const hours = state.checkinHours || 12;
+        const lunchPreview = calcLunchLimit(hours);
+        const isPartial = hours < FULL_SHIFT_HOURS;
+        return `
+          <section class="bg-[#14141B] border border-rose-500/40 rounded-3xl p-4 sm:p-5 space-y-3.5 shadow-lg shadow-red-600/10">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h2 class="text-base font-extrabold text-white">📍 Начало смены</h2>
+                <p class="text-[11px] text-zinc-400 mt-0.5">Явка к открытию до <strong class="text-rose-400">09:40</strong> (опоздание снижает карму)</p>
+              </div>
+              <span class="text-xs font-extrabold px-2.5 py-1 rounded-xl bg-white/5 text-zinc-200">${formatTime(Date.now())}</span>
+            </div>
+
+            <div class="p-3.5 rounded-2xl bg-[#0A0A0D]/90 border border-white/10 space-y-2.5">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-bold text-zinc-300">Длительность смены сегодня</span>
+                <span class="font-extrabold text-emerald-400">Обед: ${lunchPreview} мин</span>
+              </div>
+              <div class="grid grid-cols-5 gap-1.5">
+                ${[12, 9, 8, 6, 4].map(h => `
+                  <button type="button" onclick="setCheckinHours(${h})"
+                    class="py-2 rounded-xl text-xs font-bold border transition ${hours === h ? 'bg-rose-600/25 border-rose-500 text-white' : 'bg-white/5 border-white/10 text-zinc-400 hover:text-white'}">
+                    ${h} ч
+                  </button>
+                `).join('')}
+              </div>
+              <div class="flex items-center gap-2 pt-1">
+                <span class="text-[11px] text-zinc-400">Другое кол-во часов:</span>
+                <input type="number" min="1" max="16" value="${hours}" onchange="setCheckinHours(this.value)"
+                  class="w-16 px-2 py-1 rounded-lg bg-[#14141B] border border-white/15 text-xs font-bold text-white text-center outline-none focus:border-rose-500" />
+              </div>
+              ${isPartial ? `
+                <label class="flex items-center gap-2 pt-1 cursor-pointer select-none">
+                  <input type="checkbox" ${state.checkinIsOpening ? 'checked' : ''} onchange="toggleCheckinOpening(this.checked)"
+                    class="w-4 h-4 rounded accent-rose-600" />
+                  <span class="text-[11px] text-zinc-300">Выход к открытию магазина (проверка 09:40)</span>
+                </label>
+              ` : ''}
+            </div>
+
+            <button onclick="checkInShift()"
+              class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white font-extrabold text-sm shadow-lg shadow-red-600/35 transition active:scale-[0.99]">
+              📍 Я пришёл на смену
+            </button>
+          </section>
+        `;
+      }
+
+      const lunchLimit = Number(shift.lunch_limit_min) || calcLunchLimit(shift.shift_hours);
+      const lunchUsed = getLunchUsedMinutes(shift, true);
+      const lunchLeft = lunchLimit - lunchUsed;
+      const lunchOver = lunchLeft < 0;
+      const lunchActiveMins = shift.status === 'lunch' ? getActiveSessionElapsed(shift.lunch_sessions) : 0;
+
+      const breaks = Array.isArray(shift.break_sessions) ? shift.break_sessions : [];
+      const breakActiveMins = shift.status === 'break' ? getActiveSessionElapsed(breaks) : 0;
+      const breakOver = breakActiveMins > BREAK_MAX_MINUTES;
+      const breakAvail = getBreakAvailability(shift);
+
+      const statusBadge = {
+        working: '<span class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/35">🟢 На смене</span>',
+        lunch: '<span class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/35">🍽️ На обеде</span>',
+        break: '<span class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/35">☕ Перерыв</span>',
+        finished: '<span class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-zinc-700 text-zinc-300">🏁 Смена завершена</span>'
+      }[shift.status] || '';
+
+      return `
+        <section class="bg-[#14141B] border ${shift.status === 'break' && breakOver || shift.status === 'lunch' && lunchOver ? 'border-red-500 pulse-overdue' : 'border-white/10'} rounded-3xl p-4 sm:p-5 space-y-3.5">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <div class="flex items-center gap-2">
+                <h2 class="text-sm font-extrabold text-white">Смена сегодня (${shift.shift_hours} ч)</h2>
+                ${statusBadge}
+              </div>
+              <div class="text-[11px] text-zinc-400 mt-1">
+                Приход: <strong class="${shift.late_minutes > 0 ? 'text-red-400' : 'text-emerald-400'}">${formatTime(shift.check_in_at)}</strong>
+                ${shift.late_minutes > 0
+                  ? `<span class="text-red-400 font-bold"> • опоздание ${shift.late_minutes} мин (${shift.checkin_karma} кармы)</span>`
+                  : shift.is_opening_shift
+                    ? `<span class="text-emerald-400 font-semibold"> • вовремя (+2 кармы)</span>`
+                    : `<span class="text-zinc-400"> • неполный день</span>`
+                }
+              </div>
+            </div>
+            ${shift.status === 'working' ? `
+              <button onclick="finishShiftConfirm()" class="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-bold text-zinc-300">
+                🏁 Завершить
+              </button>
+            ` : ''}
+          </div>
+
+          ${shift.status === 'lunch' ? `
+            <div class="p-4 rounded-2xl ${lunchOver ? 'bg-red-950/60 border-2 border-red-500' : 'bg-amber-500/15 border border-amber-500/35'} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div class="text-xs font-extrabold ${lunchOver ? 'text-red-300' : 'text-amber-300'}">🍽️ Идёт обед: ${lunchActiveMins} мин</div>
+                <div class="text-[11px] text-zinc-300 mt-0.5">
+                  Всего использовано: <strong>${lunchUsed} / ${lunchLimit} мин</strong>
+                  ${lunchOver ? `<span class="text-red-400 font-bold"> (превышение на ${Math.abs(lunchLeft)} мин!)</span>` : `(осталось ${lunchLeft} мин)`}
+                </div>
+              </div>
+              <button onclick="endLunch()" class="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-zinc-950 font-extrabold text-xs shrink-0 transition active:scale-95">
+                Вернуться с обеда
+              </button>
+            </div>
+          ` : shift.status === 'break' ? `
+            <div class="p-4 rounded-2xl ${breakOver ? 'bg-red-950/60 border-2 border-red-500' : 'bg-indigo-500/15 border border-indigo-500/35'} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div class="text-xs font-extrabold ${breakOver ? 'text-red-300' : 'text-indigo-300'}">☕ Идёт перерыв: ${breakActiveMins} / ${BREAK_MAX_MINUTES} мин</div>
+                <div class="text-[11px] text-zinc-300 mt-0.5">
+                  ${breakOver ? `<span class="text-red-400 font-bold">ПРОСРОЧКА на ${breakActiveMins - BREAK_MAX_MINUTES} мин! (-5 кармы)</span>` : `Осталось ${BREAK_MAX_MINUTES - breakActiveMins} мин`}
+                </div>
+              </div>
+              <button onclick="endBreak()" class="px-4 py-2.5 rounded-xl bg-indigo-400 hover:bg-indigo-300 text-zinc-950 font-extrabold text-xs shrink-0 transition active:scale-95">
+                Вернуться с перерыва
+              </button>
+            </div>
+          ` : shift.status === 'working' ? `
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <!-- Lunch Block -->
+              <div class="p-3.5 rounded-2xl bg-[#0A0A0D]/85 border border-white/10 flex flex-col justify-between gap-2.5">
+                <div>
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="font-bold text-white">🍽️ Обед (можно делить)</span>
+                    <span class="font-extrabold ${lunchOver ? 'text-red-400' : 'text-emerald-400'}">${lunchUsed} / ${lunchLimit} мин</span>
+                  </div>
+                  <div class="h-1.5 rounded-full bg-white/10 overflow-hidden mt-2">
+                    <div class="h-full rounded-full ${lunchOver ? 'bg-red-500' : 'bg-emerald-500'}" style="width:${Math.min(100, Math.round((lunchUsed / Math.max(1, lunchLimit)) * 100))}%"></div>
+                  </div>
+                  <div class="text-[10px] text-zinc-400 mt-1.5">${lunchOver ? `Лимит превышен на ${Math.abs(lunchLeft)} мин` : `Осталось ${lunchLeft} мин`}</div>
+                </div>
+                <button onclick="startLunch()" class="w-full py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/35 text-amber-200 text-xs font-extrabold transition active:scale-95">
+                  Уйти на обед
+                </button>
+              </div>
+
+              <!-- Break Block -->
+              <div class="p-3.5 rounded-2xl bg-[#0A0A0D]/85 border border-white/10 flex flex-col justify-between gap-2.5">
+                <div>
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="font-bold text-white">☕ Перерыв (15 мин)</span>
+                    <span class="text-[11px] font-bold text-zinc-400">Взято: ${breaks.filter(b => b.end).length}</span>
+                  </div>
+                  <div class="text-[11px] mt-1.5 ${breakAvail.allowed ? 'text-emerald-400 font-semibold' : 'text-zinc-400'}">
+                    ${breakAvail.reason}
+                  </div>
+                  <div class="text-[10px] text-zinc-500 mt-1">После 11:30 • не чаще 1 раза в 2 часа</div>
+                </div>
+                <button onclick="startBreak()" ${breakAvail.allowed ? '' : 'disabled'}
+                  class="w-full py-2.5 rounded-xl text-xs font-extrabold transition ${breakAvail.allowed ? 'bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/35 text-indigo-200 active:scale-95' : 'bg-white/5 border border-white/5 text-zinc-500 cursor-not-allowed'}">
+                  ${breakAvail.allowed ? 'Уйти на перерыв' : 'Пока недоступен'}
+                </button>
+              </div>
+            </div>
+          ` : `
+            <div class="text-xs text-zinc-400">
+              Уход: <strong class="text-white">${formatTime(shift.check_out_at)}</strong> • Обед: ${lunchUsed}/${lunchLimit} мин • Перерывов: ${breaks.length}
+            </div>
+          `}
+        </section>
+      `;
+    }
+
     function renderConsultantProfile(user) {
       const lvl = getLevelInfo(user.xp);
       const stats = getEmployeeMonthStats(user);
@@ -1381,6 +1811,8 @@
 
       return `
         <div class="space-y-4">
+          ${renderConsultantShiftCard(user)}
+
           <!-- Rank & XP Card -->
           <section class="bg-[#14141B] border border-rose-600/30 rounded-3xl p-5 relative overflow-hidden">
             <div class="absolute -right-8 -top-8 w-40 h-40 rounded-full bg-red-600/20 blur-2xl pointer-events-none"></div>
@@ -1782,8 +2214,76 @@
       const totalRev = reports.reduce((s, r) => s + (Number(r.personal_revenue) || 0), 0);
       const totalSales = reports.reduce((s, r) => s + (Number(r.personal_sales) || 0), 0);
 
+      const activeConsultants = consultants.filter(c => !c.archived);
+      const todayKey = getLocalDateKey();
+      const todayShifts = (state.data.shift_logs || []).filter(s => s.shift_date === todayKey);
+
       return `
         <div class="space-y-4">
+          <!-- Today Attendance, Lunch & Breaks -->
+          <section class="bg-[#14141B] border border-rose-600/25 rounded-3xl p-4 space-y-3">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <div>
+                <h2 class="text-base font-extrabold text-white">⏱️ Явка, обеды и перерывы сегодня</h2>
+                <p class="text-[11px] text-zinc-400">Норма прихода: 09:40 • Обед: 5 мин/час смены • Перерывы: 15 мин с 11:30 каждые 2 ч</p>
+              </div>
+              <span class="text-xs font-bold px-2.5 py-1 rounded-xl bg-white/5 text-zinc-300">Отметились: ${todayShifts.length} / ${activeConsultants.length}</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              ${activeConsultants.length === 0 ? '<div class="text-xs text-zinc-400">Добавьте консультантов во вкладке «Команда»</div>' : activeConsultants.map(emp => {
+                const sh = todayShifts.find(s => s.employee_id === emp.id);
+                if (!sh) {
+                  return `
+                    <div class="p-3.5 rounded-2xl bg-[#0A0A0D]/70 border border-white/5 flex items-center justify-between">
+                      <div class="flex items-center gap-2.5">
+                        <span class="text-lg">${emp.avatar || '✨'}</span>
+                        <div>
+                          <div class="text-xs font-extrabold text-white">${esc(emp.name)}</div>
+                          <div class="text-[11px] text-zinc-500">Не отметился на смене</div>
+                        </div>
+                      </div>
+                      <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/5 text-zinc-500">⚪ Нет на смене</span>
+                    </div>
+                  `;
+                }
+
+                const lunchLimit = Number(sh.lunch_limit_min) || calcLunchLimit(sh.shift_hours);
+                const lunchUsed = getLunchUsedMinutes(sh, true);
+                const lunchOver = lunchUsed > lunchLimit;
+                const breaks = Array.isArray(sh.break_sessions) ? sh.break_sessions : [];
+                const activeBreakMins = sh.status === 'break' ? getActiveSessionElapsed(breaks) : 0;
+                const activeLunchMins = sh.status === 'lunch' ? getActiveSessionElapsed(sh.lunch_sessions) : 0;
+                const hasOverBreak = breaks.some(b => b.overdue) || activeBreakMins > BREAK_MAX_MINUTES;
+
+                const stPill = {
+                  working: '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">🟢 В зале</span>',
+                  lunch: `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${lunchOver ? 'bg-red-500/25 text-red-300' : 'bg-amber-500/20 text-amber-300'}">🍽️ Обед (${activeLunchMins} мин)</span>`,
+                  break: `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${activeBreakMins > BREAK_MAX_MINUTES ? 'bg-red-500/25 text-red-300' : 'bg-indigo-500/20 text-indigo-300'}">☕ Перерыв (${activeBreakMins} мин)</span>`,
+                  finished: `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-700 text-zinc-300">🏁 Ушёл в ${formatTime(sh.check_out_at)}</span>`
+                }[sh.status] || '';
+
+                return `
+                  <div class="p-3.5 rounded-2xl bg-[#0A0A0D]/90 border ${sh.late_minutes > 0 || lunchOver || hasOverBreak ? 'border-red-500/45' : 'border-white/10'} space-y-1.5">
+                    <div class="flex items-center justify-between gap-2">
+                      <div class="flex items-center gap-2">
+                        <span class="text-base">${emp.avatar || '✨'}</span>
+                        <span class="text-xs font-extrabold text-white">${esc(emp.name)}</span>
+                        <span class="text-[10px] text-zinc-400">(${sh.shift_hours} ч)</span>
+                      </div>
+                      ${stPill}
+                    </div>
+                    <div class="text-[11px] flex flex-wrap items-center gap-x-3 gap-y-1 text-zinc-300">
+                      <span>Приход: <strong class="${sh.late_minutes > 0 ? 'text-red-400' : 'text-emerald-400'}">${formatTime(sh.check_in_at)}</strong>${sh.late_minutes > 0 ? ` <span class="text-red-400 font-bold">(+${sh.late_minutes} мин)</span>` : ''}</span>
+                      <span>Обед: <strong class="${lunchOver ? 'text-red-400' : 'text-white'}">${lunchUsed}/${lunchLimit} мин</strong></span>
+                      <span>Перерывы: <strong class="${hasOverBreak ? 'text-red-400' : 'text-white'}">${breaks.length}</strong>${breaks.length ? ` (${breaks.map(b => b.end ? `${b.minutes}м${b.overdue ? '⚠️' : ''}` : 'идёт').join(', ')})` : ''}</span>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </section>
+
           <div class="flex flex-wrap items-center justify-between gap-3 bg-[#14141B] border border-white/10 rounded-3xl p-4">
             <div>
               <h2 class="text-base font-extrabold text-white">Пульс смены и история</h2>
@@ -2035,12 +2535,12 @@
       `;
     }
 
-    // Refresh countdowns every 30s
+    // Refresh countdowns & lunch/break timers every 20s
     setInterval(() => {
-      if (state.sessionUserId && (state.consultantTab === 'cleaning' || state.adminTab === 'cleaning')) {
+      if (state.sessionUserId && (state.consultantTab === 'cleaning' || state.consultantTab === 'profile' || state.adminTab === 'cleaning' || state.adminTab === 'pulse')) {
         renderApp();
       }
-    }, 30000);
+    }, 20000);
 
     // Boot
     loadData();
