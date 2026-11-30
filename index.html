@@ -2522,9 +2522,11 @@
       `;
     }
 
-    // Refresh countdowns & lunch/break timers every 20s
+        // Refresh countdowns & lunch/break timers every 20s
     setInterval(() => {
-      if (state.sessionUserId && (state.consultantTab === 'cleaning' || state.consultantTab === 'profile' || state.adminTab === 'cleaning' || state.adminTab === 'pulse')) {
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+      if (state.sessionUserId && (state.consultantTab === 'cleaning' || state.consultantTab === 'profile' || state.adminTab === 'pulse')) {
         renderApp();
       }
     }, 20000);
