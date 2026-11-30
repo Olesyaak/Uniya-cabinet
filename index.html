@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru" class="dark">
+<html lang="ru">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
@@ -7,10 +7,10 @@
 
   <!-- PWA Meta Tags for iPhone & Android Home Screen -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="UNIYA" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="theme-color" content="#0A0A0D" />
+  <meta name="theme-color" content="#F4F5F7" />
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -23,17 +23,21 @@
 
   <script>
     tailwind.config = {
-      darkMode: 'class',
       theme: {
         extend: {
           fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
           colors: {
             uniya: {
-              red: '#E11D48',
-              crimson: '#DC2626',
-              dark: '#0A0A0D',
-              card: '#14141B',
-              elevated: '#1C1C26'
+              bg: '#F4F5F7',
+              card: '#FFFFFF',
+              ink: '#14151A',
+              muted: '#787D8A',
+              gold: '#F7CF46',
+              goldHover: '#F0C328',
+              mint: '#E9F7EF',
+              rose: '#FDF0F2',
+              cream: '#FEF8E8',
+              sky: '#EEF3FE'
             }
           }
         }
@@ -44,24 +48,29 @@
   <style>
     body {
       font-family: 'Inter', system-ui, -apple-system, sans-serif;
-      background-color: #0A0A0D;
-      color: #F4F4F6;
+      background-color: #F4F5F7;
+      color: #14151A;
       -webkit-tap-highlight-color: transparent;
       overscroll-behavior-y: none;
     }
-    /* High-contrast alarm pulse for overdue cleaning (distinct from brand red) */
+    .card-soft {
+      background-color: #FFFFFF;
+      border: 1px solid rgba(226, 230, 238, 0.85);
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.035);
+    }
+    /* High-contrast alarm pulse for overdue cleaning */
     @keyframes alarmPulse {
       0%, 100% {
-        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7), inset 0 0 18px rgba(239, 68, 68, 0.18);
+        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.45), 0 4px 16px rgba(239, 68, 68, 0.12);
         border-color: #EF4444;
       }
       50% {
-        box-shadow: 0 0 0 10px rgba(249, 115, 22, 0), inset 0 0 24px rgba(249, 115, 22, 0.25);
+        box-shadow: 0 0 0 8px rgba(249, 115, 22, 0), 0 4px 20px rgba(249, 115, 22, 0.18);
         border-color: #F97316;
       }
     }
     .pulse-overdue {
-      animation: alarmPulse 1.5s infinite;
+      animation: alarmPulse 1.6s infinite;
     }
     @keyframes shake {
       0%, 100% { transform: translateX(0); }
@@ -71,12 +80,6 @@
     .animate-shake {
       animation: shake 0.35s ease-in-out;
     }
-    .neon-bar-red {
-      box-shadow: 0 0 14px rgba(225, 29, 72, 0.65);
-    }
-    .neon-bar-emerald {
-      box-shadow: 0 0 12px rgba(16, 185, 129, 0.55);
-    }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     input[type="number"]::-webkit-inner-spin-button,
@@ -84,7 +87,7 @@
     input[type="number"] { -moz-appearance: textfield; }
   </style>
 </head>
-<body class="min-h-screen bg-[#0A0A0D] text-zinc-100 selection:bg-rose-600/30 selection:text-rose-200">
+<body class="min-h-screen bg-[#F4F5F7] text-[#14151A] selection:bg-[#F7CF46]/40 selection:text-[#14151A]">
 
   <!-- Toast Container -->
   <div id="toast-container" class="fixed top-4 right-4 left-4 sm:left-auto z-50 flex flex-col gap-2 sm:max-w-xs pointer-events-none"></div>
@@ -93,48 +96,48 @@
   <div id="app-root" class="min-h-screen"></div>
 
   <!-- Modal: Rule Quiz before Report Save -->
-  <div id="quiz-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-    <div class="bg-[#14141B] border border-rose-600/40 rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+  <div id="quiz-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/45 backdrop-blur-sm">
+    <div class="bg-white border border-slate-200 rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto text-[#14151A]">
       <div class="flex items-center justify-between mb-3">
-        <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-rose-600/20 text-rose-300 border border-rose-500/30">
+        <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-[#FEF8E8] text-[#7D5811] border border-amber-200/80">
           📜 Проверка правил UNIYA
         </span>
-        <button onclick="closeQuizModal()" class="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-zinc-400">✕</button>
+        <button onclick="closeQuizModal()" class="w-8 h-8 rounded-full bg-[#F4F5F7] hover:bg-slate-200 flex items-center justify-center text-slate-500 font-bold">✕</button>
       </div>
       <div id="quiz-modal-body"></div>
     </div>
   </div>
 
   <!-- Modal: Edit / Create Reward -->
-  <div id="reward-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-    <div class="bg-[#14141B] border border-rose-600/40 rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+  <div id="reward-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/45 backdrop-blur-sm">
+    <div class="bg-white border border-slate-200 rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto text-[#14151A]">
       <div class="flex items-center justify-between mb-4">
-        <h3 id="reward-modal-title" class="text-base font-extrabold text-white">Награда</h3>
-        <button onclick="closeRewardModal()" class="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-zinc-400">✕</button>
+        <h3 id="reward-modal-title" class="text-base font-extrabold text-[#14151A]">Награда</h3>
+        <button onclick="closeRewardModal()" class="w-8 h-8 rounded-full bg-[#F4F5F7] hover:bg-slate-200 flex items-center justify-center text-slate-500 font-bold">✕</button>
       </div>
       <div id="reward-modal-body"></div>
     </div>
   </div>
 
   <!-- Modal: Change PIN / Karma (Admin) -->
-  <div id="staff-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-    <div class="bg-[#14141B] border border-rose-600/40 rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl">
+  <div id="staff-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/45 backdrop-blur-sm">
+    <div class="bg-white border border-slate-200 rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl text-[#14151A]">
       <div class="flex items-center justify-between mb-4">
-        <h3 id="staff-modal-title" class="text-base font-extrabold text-white">Управление</h3>
-        <button onclick="closeStaffModal()" class="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 flex items-center justify-center text-zinc-400">✕</button>
+        <h3 id="staff-modal-title" class="text-base font-extrabold text-[#14151A]">Управление</h3>
+        <button onclick="closeStaffModal()" class="w-8 h-8 rounded-full bg-[#F4F5F7] hover:bg-slate-200 flex items-center justify-center text-slate-500 font-bold">✕</button>
       </div>
       <div id="staff-modal-body"></div>
     </div>
   </div>
 
   <!-- Modal: Confirm Dialog (no window.confirm) -->
-  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-    <div class="bg-[#14141B] border border-red-500/40 rounded-3xl max-w-sm w-full p-6 shadow-2xl">
-      <h3 id="confirm-title" class="text-base font-extrabold text-white mb-2">Подтверждение</h3>
-      <p id="confirm-text" class="text-sm text-zinc-300 mb-5"></p>
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/45 backdrop-blur-sm">
+    <div class="bg-white border border-slate-200 rounded-3xl max-w-sm w-full p-6 shadow-2xl text-[#14151A]">
+      <h3 id="confirm-title" class="text-base font-extrabold text-[#14151A] mb-2">Подтверждение</h3>
+      <p id="confirm-text" class="text-sm text-slate-600 mb-5"></p>
       <div class="flex justify-end gap-2">
-        <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-xs font-bold text-zinc-300 bg-white/5 hover:bg-white/10">Отмена</button>
-        <button id="confirm-ok-btn" class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-red-600 hover:bg-red-500">Подтвердить</button>
+        <button onclick="closeConfirmModal()" class="px-4 py-2.5 rounded-2xl text-xs font-bold text-slate-600 bg-[#F4F5F7] hover:bg-slate-200">Отмена</button>
+        <button id="confirm-ok-btn" class="px-4 py-2.5 rounded-2xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-500">Подтвердить</button>
       </div>
     </div>
   </div>
@@ -142,19 +145,19 @@
   <script>
     // =========================================================================
     // SUPABASE CONFIGURATION
-    // Вставьте ваши ключи из Supabase (Settings -> API), чтобы включить облачную базу.
-    // Если оставить пустыми — приложение автоматически работает в Демо-режиме (localStorage).
     // =========================================================================
     const SUPABASE_URL = 'https://yxdgqtpbbzaohcfzzlvv.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_rk0EWo3nscvYDNff0MSqyA_ECH2bwJy';
 
     const IS_SUPABASE = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase);
     const sb = IS_SUPABASE ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
-    const STORAGE_KEY = 'uniya_pwa_red_state_v2';
+    const STORAGE_KEY = 'uniya_pwa_light_state_v3';
 
     // =========================================================================
     // CONSTANTS & RANKS
     // =========================================================================
+    const PERSONAL_MONTHLY_PLAN = 340000;
+
     const LEVELS = [
       { level: 1, title: 'Новичок', minXp: 0, badge: '🌱' },
       { level: 2, title: 'Хранитель полок', minXp: 500, badge: '🛡️' },
@@ -182,6 +185,17 @@
 
     const AVATARS = ['🦊', '⚡', '🌸', '🐉', '🎮', '🌟', '🐱', '🔥'];
 
+    const EMP_CHART_COLORS = [
+      { hex: '#10B981', soft: '#E9F7EF', text: '#116944' }, // Emerald
+      { hex: '#E11D48', soft: '#FDF0F2', text: '#9F1239' }, // Rose
+      { hex: '#4F46E5', soft: '#EEF3FE', text: '#3730A3' }, // Indigo
+      { hex: '#D97706', soft: '#FEF8E8', text: '#92400E' }, // Amber
+      { hex: '#0891B2', soft: '#ECFEFF', text: '#155E75' }, // Cyan
+      { hex: '#7C3AED', soft: '#F3E8FF', text: '#5B21B6' }, // Violet
+      { hex: '#EA580C', soft: '#FFF7ED', text: '#9A3412' }, // Orange
+      { hex: '#0D9488', soft: '#F0FDFA', text: '#115E59' }  // Teal
+    ];
+
     // =========================================================================
     // APPLICATION STATE
     // =========================================================================
@@ -200,10 +214,15 @@
       loginTargetId: null,
       pinBuffer: '',
       pinError: false,
-      showDemoHints: false,
       consultantTab: 'profile', // 'profile' | 'report' | 'cleaning' | 'rewards'
-      adminTab: 'pulse', // 'pulse' | 'team' | 'cleaning' | 'rewards_rules'
+      adminTab: 'dashboard',    // 'dashboard' | 'pulse' | 'team' | 'cleaning' | 'rewards_rules'
       adminFilterEmp: 'all',
+      dashPeriod: 'month',      // 'today' | '7d' | 'month' | 'all'
+      dashMetric: 'revenue',    // 'revenue' | 'efficiency' | 'sales' | 'avg_check' | 'consults' | 'cards'
+      dashCumulative: true,     // true = cumulative curve over time, false = per-step interval
+      dashHiddenEmps: {},       // { [empId]: true }
+      dashSelectedIdx: null,    // selected timeline index for point inspector
+      dashSortBy: 'revenue',    // 'revenue' | 'efficiency' | 'avg_check' | 'rev_per_hour' | 'sales' | 'karma'
       pendingReport: null,
       activeQuiz: null,
       reportForm: {
@@ -378,9 +397,9 @@
         } else {
           const base = new Date(now.getFullYear(), now.getMonth(), now.getDate(), CHECKIN_DEADLINE_HOUR, CHECKIN_DEADLINE_MIN, 0, 0);
           lateMinutes = Math.max(1, Math.floor((now.getTime() - base.getTime()) / 60000));
-          if (lateMinutes <= 10) karmaDelta = -5;       // 09:41 – 09:50
-          else if (lateMinutes <= 20) karmaDelta = -10; // 09:51 – 10:00
-          else karmaDelta = -15;                        // после 10:00
+          if (lateMinutes <= 10) karmaDelta = -5;
+          else if (lateMinutes <= 20) karmaDelta = -10;
+          else karmaDelta = -15;
         }
       }
 
@@ -527,7 +546,6 @@
       });
     }
 
-
     // =========================================================================
     // DEMO SEED DATA
     // =========================================================================
@@ -567,15 +585,13 @@
         cleaning_tasks: [
           { id: 'cl_1', employee_id: 'emp_1', employee_name: 'Ангелина', zone: 'Шкафы № 1–4 (Фигурки и акрил)', deadline: new Date(now - 14 * 60000).toISOString(), completed: false, completed_at: null, overdue_at_done: false },
           { id: 'cl_2', employee_id: 'emp_1', employee_name: 'Ангелина', zone: 'Шкафы № 7–9 (Карты и бустеры)', deadline: new Date(now + 19 * 60000).toISOString(), completed: false, completed_at: null, overdue_at_done: false },
-          { id: 'cl_3', employee_id: 'emp_1', employee_name: 'Ангелина', zone: 'Шкаф № 12 + Кассовая зона', deadline: new Date(now + 140 * 60000).toISOString(), completed: false, completed_at: null, overdue_at_done: false },
-          { id: 'cl_4', employee_id: 'emp_2', employee_name: 'Даниил', zone: 'Шкафы № 5–6 (Плюшевые игрушки)', deadline: new Date(now + 95 * 60000).toISOString(), completed: true, completed_at: new Date(now - 1800000).toISOString(), overdue_at_done: false },
-          { id: 'cl_5', employee_id: 'emp_3', employee_name: 'Алина', zone: 'Шкафы № 10–11 (Азиатские сладости)', deadline: new Date(now - 22 * 60000).toISOString(), completed: false, completed_at: null, overdue_at_done: false }
+          { id: 'cl_3', employee_id: 'emp_2', employee_name: 'Даниил', zone: 'Шкафы № 5–6 (Плюшевые игрушки)', deadline: new Date(now + 95 * 60000).toISOString(), completed: true, completed_at: new Date(now - 1800000).toISOString(), overdue_at_done: false }
         ],
         rewards: [
-          { id: 'rw_1', title: '+5% к премии за месяц', description: 'Денежная премия за высокий результат и дисциплину.', type: 'money', active: true, min_revenue: 200000, min_karma: 75, min_level: 3 },
-          { id: 'rw_2', title: 'Товар UNIYA до 1 000 ₽ в подарок', description: 'Любой мерч, фигурка или сладости из зала бесплатно.', type: 'money', active: true, min_revenue: 160000, min_karma: 75, min_level: 2 },
-          { id: 'rw_3', title: 'Приоритетный выбор выходных', description: 'Право первым выбрать желаемые выходные на следующий месяц.', type: 'perk', active: true, min_revenue: 0, min_karma: 80, min_level: 1 },
-          { id: 'rw_4', title: 'Любимый кофе за счёт магазина', description: 'Приятный перерыв в любую смену этой недели.', type: 'perk', active: true, min_revenue: 0, min_karma: 70, min_level: 1 }
+          { id: 'rw_1', title: 'Фигурка до 2 500 ₽ или +2 000 ₽', description: 'Награда за выполнение личного плана и стабильную дисциплину.', type: 'money', active: true, min_revenue: 340000, min_karma: 80, min_level: 4 },
+          { id: 'rw_2', title: 'Мерч или сладости до 1 000 ₽', description: 'Любой товар из зала бесплатно.', type: 'money', active: true, min_revenue: 255000, min_karma: 75, min_level: 3 },
+          { id: 'rw_3', title: 'Приоритетный выбор выходных', description: 'Право первым выбрать желаемые выходные на следующий месяц.', type: 'perk', active: true, min_revenue: 0, min_karma: 80, min_level: 2 },
+          { id: 'rw_4', title: 'Кофе / снек за счёт магазина', description: 'Приятный перерыв в любую смену этой недели.', type: 'perk', active: true, min_revenue: 0, min_karma: 75, min_level: 1 }
         ],
         rules: [
           {
@@ -597,28 +613,6 @@
               '«Карты нет? Ну и ладно.»',
               '«Оформим карту за 20 секунд — с этой покупки сразу начислим бонусы!»',
               'Предлагать карту только при чеке от 2 000 ₽'
-            ],
-            correct_index: 1
-          },
-          {
-            id: 'rl_3', category: 'Возражения', title: '«Я просто смотрю»',
-            thesis: 'На «Я просто смотрю» не давим и не обижаемся. Улыбаемся, соглашаемся и оставляем короткий «крючок» — упоминаем свежую новинку рядом.',
-            question: 'Как правильно ответить на «Я просто смотрю»?',
-            options: [
-              '«Конечно, осматривайтесь! Справа как раз свежий завоз по Клинкам — если что, я рядом.»',
-              'Молча развернуться и уйти',
-              'Настаивать: «Но у нас сегодня акция, давайте подберём!»'
-            ],
-            correct_index: 0
-          },
-          {
-            id: 'rl_4', category: 'Стандарты зала', title: 'Чистота шкафов и ценники',
-            thesis: 'Перед закрытием зоны уборки проверяем три вещи: отсутствие пыли, ровный фейсинг товаров лицом к гостю и наличие актуальных ценников.',
-            question: 'Что нужно проверить перед тем, как поставить галочку уборки?',
-            options: [
-              'Только протереть стекло снаружи',
-              'Пыль, ровный фейсинг товаров и все ценники',
-              'Просто убрать пустые коробки'
             ],
             correct_index: 1
           }
@@ -746,7 +740,7 @@
         { icon: '💳', title: 'Магнит карт', desc: 'Оформлено 3+ карт', unlocked: totalCards >= 3 },
         { icon: '✨', title: 'Зелёная карма', desc: 'Карма 80 и выше', unlocked: emp.karma >= 80 },
         { icon: '🧹', title: 'Чистота — сила', desc: 'Уборка без просрочки', unlocked: cleanOnTime },
-        { icon: '🔥', title: 'Босс выручки', desc: 'Выручка ≥ 200 000 ₽', unlocked: stats.monthRevenue >= 200000 }
+        { icon: '🔥', title: 'Босс выручки', desc: 'Выручка ≥ 340 000 ₽', unlocked: stats.monthRevenue >= PERSONAL_MONTHLY_PLAN }
       ];
     }
 
@@ -771,7 +765,6 @@
       const kpd_total = people > 0 ? Number(((total_checks / people) * 100).toFixed(1)) : 0;
       const kpd_500 = people > 0 ? Number(((checks_500 / people) * 100).toFixed(1)) : 0;
 
-      // XP weighted towards real money results: sales, revenue, cards
       const xp_earned = (personal_sales * 10) + (cards_issued * 15) + Math.floor(personal_revenue / 500) * 5;
 
       return {
@@ -823,6 +816,12 @@
     function formatRub(n) {
       return new Intl.NumberFormat('ru-RU').format(Math.round(n || 0)) + ' ₽';
     }
+    function formatCompactRub(n) {
+      const val = Math.round(n || 0);
+      if (val >= 1000000) return (val / 1000000).toFixed(1).replace('.0', '') + 'M ₽';
+      if (val >= 1000) return Math.round(val / 1000) + 'к ₽';
+      return val + ' ₽';
+    }
     function formatDate(d) {
       const dt = new Date(d);
       return `${String(dt.getDate()).padStart(2, '0')}.${String(dt.getMonth() + 1).padStart(2, '0')}.${dt.getFullYear()}`;
@@ -842,10 +841,10 @@
       const box = document.getElementById('toast-container');
       const el = document.createElement('div');
       const cls = {
-        success: 'bg-emerald-600 text-white border-emerald-400/40',
-        error: 'bg-red-600 text-white border-red-400/40',
-        warning: 'bg-amber-600 text-white border-amber-400/40',
-        info: 'bg-rose-600 text-white border-rose-400/40'
+        success: 'bg-emerald-600 text-white border-emerald-500/40',
+        error: 'bg-rose-600 text-white border-rose-500/40',
+        warning: 'bg-amber-500 text-[#14151A] border-amber-400',
+        info: 'bg-[#14151A] text-white border-slate-700'
       };
       el.className = `pointer-events-auto px-4 py-3 rounded-2xl text-xs font-bold border shadow-xl transition-all duration-300 ${cls[type] || cls.info}`;
       el.textContent = msg;
@@ -907,7 +906,7 @@
           state.loginTargetId = null;
           state.pinBuffer = '';
           state.consultantTab = 'profile';
-          state.adminTab = 'pulse';
+          state.adminTab = 'dashboard';
           showToast(`Добро пожаловать, ${user.name}!`, 'success');
           renderApp();
         } else {
@@ -932,11 +931,6 @@
       state.sessionUserId = null;
       state.loginTargetId = null;
       state.pinBuffer = '';
-      renderApp();
-    }
-
-    function toggleDemoHints() {
-      state.showDemoHints = !state.showDemoHints;
       renderApp();
     }
 
@@ -1019,18 +1013,18 @@
       if (!q.answered) {
         box.innerHTML = `
           <div class="mb-4">
-            <div class="text-[11px] font-bold text-rose-400 mb-1">${esc(r.category)}</div>
-            <h4 class="text-base font-extrabold text-white mb-2">${esc(r.title)}</h4>
-            <div class="p-3.5 rounded-2xl bg-rose-600/10 border border-rose-500/25 text-xs sm:text-sm text-zinc-200 leading-relaxed">
+            <div class="text-[11px] font-bold text-rose-600 mb-1">${esc(r.category)}</div>
+            <h4 class="text-base font-extrabold text-[#14151A] mb-2">${esc(r.title)}</h4>
+            <div class="p-3.5 rounded-2xl bg-[#FEF8E8] border border-amber-200/80 text-xs sm:text-sm text-[#14151A] leading-relaxed">
               ${esc(r.thesis)}
             </div>
           </div>
-          <p class="text-sm font-bold text-white mb-2.5">${esc(r.question)}</p>
+          <p class="text-sm font-bold text-[#14151A] mb-2.5">${esc(r.question)}</p>
           <div class="space-y-2">
             ${(r.options || []).map((opt, idx) => `
               <button onclick="answerQuiz(${idx})"
-                class="w-full text-left p-3.5 rounded-2xl bg-white/5 hover:bg-rose-600/20 border border-white/10 hover:border-rose-500/50 text-xs sm:text-sm font-medium text-zinc-100 transition active:scale-[0.99]">
-                <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-rose-600/25 text-rose-300 text-xs font-bold mr-2">${idx + 1}</span>
+                class="w-full text-left p-3.5 rounded-2xl bg-[#F4F5F7] hover:bg-[#FEF8E8] border border-slate-200/80 hover:border-[#F7CF46] text-xs sm:text-sm font-medium text-[#14151A] transition active:scale-[0.99]">
+                <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#14151A] text-white text-xs font-bold mr-2">${idx + 1}</span>
                 ${esc(opt)}
               </button>
             `).join('')}
@@ -1039,10 +1033,10 @@
       } else if (q.correct) {
         box.innerHTML = `
           <div class="text-center py-3">
-            <div class="w-14 h-14 rounded-2xl bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 flex items-center justify-center text-3xl mx-auto mb-3">🎉</div>
-            <h4 class="text-lg font-extrabold text-emerald-400 mb-1">Верно! +2 к карме</h4>
-            <p class="text-xs sm:text-sm text-zinc-300 mb-5">Отличное знание стандартов UNIYA. Сохраняем отчёт!</p>
-            <button onclick="completeQuiz(true)" class="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition">
+            <div class="w-14 h-14 rounded-2xl bg-[#E9F7EF] border border-emerald-200 text-emerald-600 flex items-center justify-center text-3xl mx-auto mb-3">🎉</div>
+            <h4 class="text-lg font-extrabold text-emerald-700 mb-1">Верно! +2 к карме</h4>
+            <p class="text-xs sm:text-sm text-slate-600 mb-5">Отличное знание стандартов UNIYA. Сохраняем отчёт!</p>
+            <button onclick="completeQuiz(true)" class="w-full py-3.5 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm transition shadow-md">
               Сохранить отчёт
             </button>
           </div>
@@ -1051,17 +1045,17 @@
         box.innerHTML = `
           <div class="py-1">
             <div class="flex items-center gap-2.5 mb-3">
-              <div class="w-10 h-10 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center text-xl shrink-0">💡</div>
+              <div class="w-10 h-10 rounded-2xl bg-[#FEF8E8] text-amber-600 flex items-center justify-center text-xl shrink-0">💡</div>
               <div>
-                <h4 class="text-sm font-extrabold text-white">Без штрафа — просто запомним!</h4>
-                <p class="text-xs text-zinc-400">За ошибку в тесте карма не списывается</p>
+                <h4 class="text-sm font-extrabold text-[#14151A]">Без штрафа — просто запомним!</h4>
+                <p class="text-xs text-slate-500">За ошибку в тесте карма не списывается</p>
               </div>
             </div>
-            <div class="p-3.5 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 mb-3">
-              <div class="text-[10px] font-bold uppercase text-emerald-400 mb-1">Правильный ответ:</div>
-              <div class="text-xs sm:text-sm font-semibold text-emerald-100">${esc(r.options[r.correct_index])}</div>
+            <div class="p-3.5 rounded-2xl bg-[#E9F7EF] border border-emerald-200 mb-4">
+              <div class="text-[10px] font-bold uppercase text-emerald-700 mb-1">Правильный ответ:</div>
+              <div class="text-xs sm:text-sm font-semibold text-[#14151A]">${esc(r.options[r.correct_index])}</div>
             </div>
-            <button onclick="completeQuiz(false)" class="w-full py-3 rounded-2xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white font-bold text-sm transition">
+            <button onclick="completeQuiz(false)" class="w-full py-3.5 rounded-full bg-[#F7CF46] hover:bg-[#F0C328] text-[#14151A] font-extrabold text-sm transition shadow-md">
               Понял, сохранить отчёт
             </button>
           </div>
@@ -1119,7 +1113,7 @@
     }
 
     // =========================================================================
-    // ADMIN ACTIONS
+    // ADMIN ACTIONS & DASHBOARD ANALYTICS
     // =========================================================================
     function setAdminTab(tab) {
       state.adminTab = tab;
@@ -1130,6 +1124,736 @@
     function setAdminFilterEmp(val) {
       state.adminFilterEmp = val;
       renderApp();
+    }
+
+    function setDashPeriod(period) {
+      state.dashPeriod = period;
+      state.dashSelectedIdx = null;
+      renderApp();
+    }
+
+    function setDashMetric(metric) {
+      state.dashMetric = metric;
+      renderApp();
+    }
+
+    function toggleDashCumulative(isCum) {
+      state.dashCumulative = Boolean(isCum);
+      renderApp();
+    }
+
+    function toggleDashEmp(empId) {
+      state.dashHiddenEmps[empId] = !state.dashHiddenEmps[empId];
+      renderApp();
+    }
+
+    function selectDashPoint(idx) {
+      state.dashSelectedIdx = idx;
+      renderApp();
+    }
+
+    function setDashSortBy(sortKey) {
+      state.dashSortBy = sortKey;
+      renderApp();
+    }
+
+    function getPeriodBounds(period) {
+      const now = new Date();
+      const endMs = now.getTime();
+      if (period === 'today') {
+        const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+        return { startMs: start.getTime(), endMs, label: 'Сегодня' };
+      }
+      if (period === '7d') {
+        const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6, 0, 0, 0, 0);
+        return { startMs: start.getTime(), endMs, label: 'За 7 дней' };
+      }
+      if (period === 'month') {
+        const start = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+        return { startMs: start.getTime(), endMs, label: 'Текущий месяц' };
+      }
+      return { startMs: 0, endMs: Infinity, label: 'За всё время' };
+    }
+
+    function buildDashboardAnalytics() {
+      const { startMs, endMs } = getPeriodBounds(state.dashPeriod);
+      const activeConsultants = state.data.employees.filter(e => e.role === 'consultant' && !e.archived);
+      const allConsultants = state.data.employees.filter(e => e.role === 'consultant');
+
+      const periodReports = state.data.reports.filter(r => {
+        const t = new Date(r.created_at).getTime();
+        return t >= startMs && t <= endMs;
+      });
+
+      const periodShifts = (state.data.shift_logs || []).filter(s => {
+        const t = new Date(s.check_in_at || (s.shift_date + 'T10:00:00')).getTime();
+        return t >= startMs && t <= endMs;
+      });
+
+      const periodCleaning = state.data.cleaning_tasks.filter(c => {
+        const t = new Date(c.deadline || c.starts_at || Date.now()).getTime();
+        return t >= startMs && t <= endMs;
+      });
+
+      // Color assignment per consultant
+      const colorMap = {};
+      allConsultants.forEach((emp, idx) => {
+        colorMap[emp.id] = EMP_CHART_COLORS[idx % EMP_CHART_COLORS.length];
+      });
+
+      // Aggregated stats per employee
+      const empRows = activeConsultants.map(emp => {
+        const reps = periodReports.filter(r => r.employee_id === emp.id);
+        const allEmpReps = state.data.reports.filter(r => r.employee_id === emp.id);
+        const shifts = periodShifts.filter(s => s.employee_id === emp.id);
+        const tasks = periodCleaning.filter(c => c.employee_id === emp.id);
+
+        const revenue = reps.reduce((s, r) => s + (Number(r.personal_revenue) || 0), 0);
+        const sales = reps.reduce((s, r) => s + (Number(r.personal_sales) || 0), 0);
+        const consults = reps.reduce((s, r) => s + (Number(r.consults) || 0), 0);
+        const flyers = reps.reduce((s, r) => s + (Number(r.flyers) || 0), 0);
+        const cardsOffered = reps.reduce((s, r) => s + (Number(r.cards_offered) || 0), 0);
+        const cardsIssued = reps.reduce((s, r) => s + (Number(r.cards_issued) || 0), 0);
+        const people = reps.reduce((s, r) => s + (Number(r.people) || 0), 0);
+        const checks500 = reps.reduce((s, r) => s + (Number(r.checks_500) || 0), 0);
+
+        const shiftHours = shifts.reduce((s, sh) => s + (Number(sh.shift_hours) || 0), 0);
+        const effectiveHours = shiftHours > 0 ? shiftHours : reps.length;
+        const revPerHour = effectiveHours > 0 ? Math.round(revenue / effectiveHours) : 0;
+
+        const efficiency = consults > 0 ? Number(((sales / consults) * 100).toFixed(1)) : 0;
+        const cardConv = cardsOffered > 0 ? Number(((cardsIssued / cardsOffered) * 100).toFixed(1)) : 0;
+        const avgCheck = sales > 0 ? Math.round(revenue / sales) : 0;
+
+        const lateCount = shifts.filter(sh => (Number(sh.late_minutes) || 0) > 0).length;
+        const cleanDone = tasks.filter(t => t.completed && !t.overdue_at_done).length;
+        const cleanTotal = tasks.length;
+
+        // Monthly plan progress (base_revenue + current month reports)
+        const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime();
+        const curMonthRev = allEmpReps
+          .filter(r => new Date(r.created_at).getTime() >= monthStart)
+          .reduce((s, r) => s + (Number(r.personal_revenue) || 0), 0);
+        const planRevenue = (Number(emp.base_revenue) || 0) + curMonthRev;
+        const planPct = Math.min(100, Math.round((planRevenue / PERSONAL_MONTHLY_PLAN) * 100));
+
+        const lvl = getLevelInfo(emp.xp);
+        const todayShift = getTodayShift(emp.id);
+
+        return {
+          emp,
+          color: colorMap[emp.id],
+          lvl,
+          todayShift,
+          reportsCount: reps.length,
+          shiftsCount: shifts.length,
+          shiftHours: effectiveHours,
+          revenue,
+          revPerHour,
+          sales,
+          avgCheck,
+          consults,
+          flyers,
+          cardsOffered,
+          cardsIssued,
+          cardConv,
+          people,
+          checks500,
+          efficiency,
+          lateCount,
+          cleanDone,
+          cleanTotal,
+          planRevenue,
+          planPct
+        };
+      });
+
+      // Storewide totals
+      const totalRevenue = empRows.reduce((s, r) => s + r.revenue, 0);
+      const totalSales = empRows.reduce((s, r) => s + r.sales, 0);
+      const totalConsults = empRows.reduce((s, r) => s + r.consults, 0);
+      const totalFlyers = empRows.reduce((s, r) => s + r.flyers, 0);
+      const totalCardsIssued = empRows.reduce((s, r) => s + r.cardsIssued, 0);
+      const totalCardsOffered = empRows.reduce((s, r) => s + r.cardsOffered, 0);
+      const totalHours = empRows.reduce((s, r) => s + r.shiftHours, 0);
+      const avgEfficiency = totalConsults > 0 ? Number(((totalSales / totalConsults) * 100).toFixed(1)) : 0;
+      const avgTicket = totalSales > 0 ? Math.round(totalRevenue / totalSales) : 0;
+      const avgCardConv = totalCardsOffered > 0 ? Number(((totalCardsIssued / totalCardsOffered) * 100).toFixed(1)) : 0;
+      const avgKarma = activeConsultants.length
+        ? Math.round(activeConsultants.reduce((s, e) => s + (Number(e.karma) || 50), 0) / activeConsultants.length)
+        : 0;
+
+      // Timeline buckets & series per employee
+      let buckets = [];
+      if (state.dashPeriod === 'today') {
+        buckets = HOUR_SLOTS.map(slot => ({
+          key: slot,
+          label: slot.split('–')[0],
+          fullLabel: slot
+        }));
+      } else if (state.dashPeriod === '7d') {
+        const now = new Date();
+        for (let i = 6; i >= 0; i--) {
+          const dt = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+          const key = getLocalDateKey(dt);
+          buckets.push({
+            key,
+            label: formatDate(dt).slice(0, 5),
+            fullLabel: formatDate(dt)
+          });
+        }
+      } else if (state.dashPeriod === 'month') {
+        const now = new Date();
+        const daysCount = now.getDate();
+        for (let d = 1; d <= daysCount; d++) {
+          const dt = new Date(now.getFullYear(), now.getMonth(), d);
+          const key = getLocalDateKey(dt);
+          buckets.push({
+            key,
+            label: formatDate(dt).slice(0, 5),
+            fullLabel: formatDate(dt)
+          });
+        }
+      } else {
+        // 'all' — collect unique dates sorted chronologically (or last 7 days if empty)
+        const dateSet = new Set(periodReports.map(r => getLocalDateKey(r.created_at)));
+        if (dateSet.size === 0) {
+          const now = new Date();
+          for (let i = 6; i >= 0; i--) {
+            const dt = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+            dateSet.add(getLocalDateKey(dt));
+          }
+        }
+        const sortedKeys = Array.from(dateSet).sort();
+        buckets = sortedKeys.map(k => {
+          const [y, m, d] = k.split('-');
+          return {
+            key: k,
+            label: `${d}.${m}`,
+            fullLabel: `${d}.${m}.${y}`
+          };
+        });
+      }
+
+      const series = activeConsultants.map(emp => {
+        const empReps = periodReports.filter(r => r.employee_id === emp.id);
+        let cumRev = 0;
+        let cumSales = 0;
+        let cumConsults = 0;
+        let cumCards = 0;
+
+        const points = buckets.map(b => {
+          const matching = state.dashPeriod === 'today'
+            ? empReps.filter(r => r.hour_slot === b.key)
+            : empReps.filter(r => getLocalDateKey(r.created_at) === b.key);
+
+          const stepRev = matching.reduce((s, r) => s + (Number(r.personal_revenue) || 0), 0);
+          const stepSales = matching.reduce((s, r) => s + (Number(r.personal_sales) || 0), 0);
+          const stepConsults = matching.reduce((s, r) => s + (Number(r.consults) || 0), 0);
+          const stepCards = matching.reduce((s, r) => s + (Number(r.cards_issued) || 0), 0);
+
+          cumRev += stepRev;
+          cumSales += stepSales;
+          cumConsults += stepConsults;
+          cumCards += stepCards;
+
+          const isCum = state.dashCumulative;
+          let value = 0;
+          if (state.dashMetric === 'revenue') {
+            value = isCum ? cumRev : stepRev;
+          } else if (state.dashMetric === 'sales') {
+            value = isCum ? cumSales : stepSales;
+          } else if (state.dashMetric === 'consults') {
+            value = isCum ? cumConsults : stepConsults;
+          } else if (state.dashMetric === 'cards') {
+            value = isCum ? cumCards : stepCards;
+          } else if (state.dashMetric === 'efficiency') {
+            const s = isCum ? cumSales : stepSales;
+            const c = isCum ? cumConsults : stepConsults;
+            value = c > 0 ? Number(((s / c) * 100).toFixed(1)) : 0;
+          } else if (state.dashMetric === 'avg_check') {
+            const r = isCum ? cumRev : stepRev;
+            const s = isCum ? cumSales : stepSales;
+            value = s > 0 ? Math.round(r / s) : 0;
+          }
+
+          return {
+            bucket: b,
+            value,
+            hasData: matching.length > 0,
+            stepRev,
+            stepSales
+          };
+        });
+
+        const latestVal = points.length ? points[points.length - 1].value : 0;
+        return {
+          emp,
+          color: colorMap[emp.id],
+          points,
+          latestVal
+        };
+      });
+
+      return {
+        empRows,
+        totalRevenue,
+        totalSales,
+        totalConsults,
+        totalFlyers,
+        totalCardsIssued,
+        totalCardsOffered,
+        totalHours,
+        avgEfficiency,
+        avgTicket,
+        avgCardConv,
+        avgKarma,
+        periodReportsCount: periodReports.length,
+        periodShiftsCount: periodShifts.length,
+        buckets,
+        series
+      };
+    }
+
+    function formatMetricValue(metric, val) {
+      if (metric === 'revenue' || metric === 'avg_check') return formatRub(val);
+      if (metric === 'efficiency') return `${val}%`;
+      return `${Math.round(val)} шт.`;
+    }
+
+    function formatAxisTick(metric, val) {
+      if (metric === 'revenue' || metric === 'avg_check') {
+        if (val >= 1000) return Math.round(val / 1000) + 'к';
+        return Math.round(val) + '₽';
+      }
+      if (metric === 'efficiency') return Math.round(val) + '%';
+      return String(Math.round(val));
+    }
+
+    function renderDashboardChart(analytics) {
+      const { buckets, series } = analytics;
+      const visibleSeries = series.filter(s => !state.dashHiddenEmps[s.emp.id]);
+
+      const W = 680;
+      const H = 250;
+      const padL = 48;
+      const padR = 18;
+      const padT = 18;
+      const padB = 34;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      let maxVal = 0;
+      visibleSeries.forEach(s => {
+        s.points.forEach(p => {
+          if (p.value > maxVal) maxVal = p.value;
+        });
+      });
+      if (maxVal <= 0) maxVal = state.dashMetric === 'efficiency' ? 40 : state.dashMetric === 'revenue' ? 10000 : 10;
+      else maxVal = Math.ceil(maxVal * 1.15);
+
+      const n = Math.max(1, buckets.length);
+      const getX = (i) => n === 1 ? padL + plotW / 2 : padL + (i / (n - 1)) * plotW;
+      const getY = (v) => padT + plotH - (Math.max(0, v) / maxVal) * plotH;
+
+      // Grid lines (4 horizontal ticks)
+      const ticks = [0, 0.25, 0.5, 0.75, 1].map(t => maxVal * t);
+      const gridSvg = ticks.map(tv => {
+        const y = getY(tv);
+        return `
+          <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#ECEEF3" stroke-width="1" />
+          <text x="${padL - 8}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" fill="#8C919E" font-size="10" font-weight="600">${formatAxisTick(state.dashMetric, tv)}</text>
+        `;
+      }).join('');
+
+      // X-axis labels (thin out if > 12 points)
+      const stepLabel = n > 16 ? Math.ceil(n / 8) : n > 10 ? 2 : 1;
+      const xAxisSvg = buckets.map((b, i) => {
+        if (i % stepLabel !== 0 && i !== n - 1) return '';
+        const x = getX(i);
+        const isSelected = state.dashSelectedIdx === i;
+        return `
+          <text x="${x.toFixed(1)}" y="${H - 10}" text-anchor="middle" fill="${isSelected ? '#14151A' : '#8C919E'}" font-size="10" font-weight="${isSelected ? '800' : '600'}">${b.label}</text>
+        `;
+      }).join('');
+
+      // Selected vertical marker
+      const activeIdx = state.dashSelectedIdx !== null && state.dashSelectedIdx < n ? state.dashSelectedIdx : (n - 1);
+      const markerX = getX(activeIdx);
+
+      // Lines & dots
+      const linesSvg = visibleSeries.map(s => {
+        if (s.points.length === 0) return '';
+        const coords = s.points.map((p, i) => `${getX(i).toFixed(1)},${getY(p.value).toFixed(1)}`).join(' ');
+        const areaCoords = `${getX(0).toFixed(1)},${(padT + plotH).toFixed(1)} ${coords} ${getX(s.points.length - 1).toFixed(1)},${(padT + plotH).toFixed(1)}`;
+        const dots = s.points.map((p, i) => {
+          const cx = getX(i).toFixed(1);
+          const cy = getY(p.value).toFixed(1);
+          const isSel = i === activeIdx;
+          if (!p.hasData && !isSel && n > 10) return '';
+          return `<circle cx="${cx}" cy="${cy}" r="${isSel ? 5 : 3}" fill="#FFFFFF" stroke="${s.color.hex}" stroke-width="${isSel ? 3 : 2}" />`;
+        }).join('');
+
+        return `
+          <polygon points="${areaCoords}" fill="${s.color.hex}" fill-opacity="0.06" />
+          <polyline fill="none" stroke="${s.color.hex}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" points="${coords}" />
+          ${dots}
+        `;
+      }).join('');
+
+      // Clickable vertical hit zones for selecting any time point
+      const hitZonesSvg = buckets.map((b, i) => {
+        const colW = plotW / n;
+        const x = getX(i) - colW / 2;
+        return `<rect x="${Math.max(padL, x).toFixed(1)}" y="${padT}" width="${colW.toFixed(1)}" height="${plotH}" fill="transparent" style="cursor:pointer" onclick="selectDashPoint(${i})" />`;
+      }).join('');
+
+      // Inspector strip for selected timestamp
+      const selectedBucket = buckets[activeIdx];
+      const inspectorRows = visibleSeries
+        .map(s => ({ emp: s.emp, color: s.color, point: s.points[activeIdx] }))
+        .sort((a, b) => (b.point?.value || 0) - (a.point?.value || 0));
+
+      return `
+        <div class="w-full overflow-x-auto no-scrollbar">
+          <svg viewBox="0 0 ${W} ${H}" class="w-full h-auto min-w-[320px] select-none">
+            ${gridSvg}
+            <line x1="${markerX.toFixed(1)}" y1="${padT}" x2="${markerX.toFixed(1)}" y2="${padT + plotH}" stroke="#14151A" stroke-opacity="0.16" stroke-dasharray="3 3" stroke-width="1.5" />
+            ${linesSvg}
+            ${xAxisSvg}
+            ${hitZonesSvg}
+          </svg>
+        </div>
+
+        <!-- Timeline Point Inspector -->
+        ${selectedBucket ? `
+          <div class="mt-3 p-3.5 rounded-2xl bg-[#F4F5F7] border border-slate-200/70">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="text-[11px] font-extrabold text-[#14151A]">🕒 Срез времени: ${esc(selectedBucket.fullLabel)}</span>
+              <span class="text-[10px] text-slate-500">Нажмите на любую точку графика для сравнения</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              ${inspectorRows.map(item => `
+                <div class="px-3 py-2 rounded-xl bg-white border border-slate-200/70 flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${item.color.hex}"></span>
+                    <span class="text-xs font-bold text-[#14151A] truncate">${esc(item.emp.name)}</span>
+                  </div>
+                  <span class="text-xs font-extrabold shrink-0" style="color:${item.color.text}">
+                    ${formatMetricValue(state.dashMetric, item.point ? item.point.value : 0)}
+                  </span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
+      `;
+    }
+
+    function renderAdminDashboard() {
+      const a = buildDashboardAnalytics();
+      const sortedRows = [...a.empRows].sort((x, y) => {
+        if (state.dashSortBy === 'efficiency') return y.efficiency - x.efficiency;
+        if (state.dashSortBy === 'avg_check') return y.avgCheck - x.avgCheck;
+        if (state.dashSortBy === 'rev_per_hour') return y.revPerHour - x.revPerHour;
+        if (state.dashSortBy === 'sales') return y.sales - x.sales;
+        if (state.dashSortBy === 'karma') return (y.emp.karma || 0) - (x.emp.karma || 0);
+        return y.revenue - x.revenue;
+      });
+
+      const periods = [
+        { id: 'today', label: 'Сегодня' },
+        { id: '7d', label: '7 дней' },
+        { id: 'month', label: 'Месяц' },
+        { id: 'all', label: 'Всё время' }
+      ];
+
+      const metrics = [
+        { id: 'revenue', label: '💰 Выручка' },
+        { id: 'efficiency', label: '📈 Конверсия %' },
+        { id: 'sales', label: '🛍️ Продажи' },
+        { id: 'avg_check', label: '🧾 Ср. чек' },
+        { id: 'consults', label: '💬 Консультации' },
+        { id: 'cards', label: '💳 Карты' }
+      ];
+
+      // Segmented revenue bar across active employees
+      const revTotalForBar = Math.max(1, a.totalRevenue);
+
+      return `
+        <div class="space-y-4">
+          <!-- Top Period Switcher Card -->
+          <section class="card-soft rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <h2 class="text-base sm:text-lg font-extrabold text-[#14151A]">Аналитика и динамика команды</h2>
+                <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#E9F7EF] text-[#116944]">
+                  ${a.periodReportsCount} отчётов
+                </span>
+              </div>
+              <p class="text-xs text-[#787D8A] mt-0.5">Сравнение всех консультантов по времени и личный план ${formatRub(PERSONAL_MONTHLY_PLAN)}</p>
+            </div>
+
+            <div class="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-[#F4F5F7] border border-slate-200/70 shrink-0">
+              ${periods.map(p => `
+                <button onclick="setDashPeriod('${p.id}')"
+                  class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${state.dashPeriod === p.id ? 'bg-[#14151A] text-white shadow-sm' : 'text-slate-600 hover:text-[#14151A]'}">
+                  ${p.label}
+                </button>
+              `).join('')}
+            </div>
+          </section>
+
+          <!-- Storewide Hero Summary Card (Inspired by Reference Screenshot) -->
+          <section class="card-soft rounded-3xl p-5 space-y-4">
+            <div class="flex items-start justify-between gap-3 flex-wrap">
+              <div>
+                <div class="text-[11px] font-bold uppercase tracking-wider text-[#787D8A]">Выручка команды за период</div>
+                <div class="flex items-baseline gap-2.5 mt-1">
+                  <span class="text-3xl sm:text-4xl font-black tracking-tight text-[#14151A]">${formatRub(a.totalRevenue)}</span>
+                  <span class="text-xs font-semibold text-[#787D8A]">за ${a.totalHours} ч работы</span>
+                </div>
+              </div>
+              <span class="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full bg-[#E9F7EF] text-[#116944]">
+                <span>★</span> Ср. чек ${formatRub(a.avgTicket)}
+              </span>
+            </div>
+
+            <!-- Multi-employee segmented contribution bar -->
+            <div>
+              <div class="h-2.5 rounded-full bg-[#F4F5F7] overflow-hidden flex gap-0.5">
+                ${a.totalRevenue > 0 ? sortedRows.map(r => {
+                  const pct = (r.revenue / revTotalForBar) * 100;
+                  if (pct <= 0) return '';
+                  return `<div style="width:${pct.toFixed(1)}%; background:${r.color.hex}" class="h-full first:rounded-l-full last:rounded-r-full transition-all duration-500" title="${esc(r.emp.name)}: ${formatRub(r.revenue)}"></div>`;
+                }).join('') : `<div class="w-full h-full bg-slate-200 rounded-full"></div>`}
+              </div>
+            </div>
+
+            <!-- 4 Pastel KPI Pills -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div class="p-3.5 rounded-2xl bg-[#E9F7EF]">
+                <div class="text-[11px] font-bold text-[#116944] flex items-center gap-1">🛍️ Продажи</div>
+                <div class="text-lg sm:text-xl font-black text-[#14151A] mt-1">${a.totalSales} шт.</div>
+                <div class="text-[10px] font-semibold text-[#116944]/80 mt-0.5">Конс: ${a.totalConsults}</div>
+              </div>
+              <div class="p-3.5 rounded-2xl bg-[#FDF0F2]">
+                <div class="text-[11px] font-bold text-[#9F1239] flex items-center gap-1">🎯 Конверсия</div>
+                <div class="text-lg sm:text-xl font-black text-[#14151A] mt-1">${a.avgEfficiency}%</div>
+                <div class="text-[10px] font-semibold text-[#9F1239]/80 mt-0.5">из консультации</div>
+              </div>
+              <div class="p-3.5 rounded-2xl bg-[#FEF8E8]">
+                <div class="text-[11px] font-bold text-[#92400E] flex items-center gap-1">💳 Карты</div>
+                <div class="text-lg sm:text-xl font-black text-[#14151A] mt-1">${a.totalCardsIssued} шт.</div>
+                <div class="text-[10px] font-semibold text-[#92400E]/80 mt-0.5">Конв: ${a.avgCardConv}%</div>
+              </div>
+              <div class="p-3.5 rounded-2xl bg-[#EEF3FE]">
+                <div class="text-[11px] font-bold text-[#3730A3] flex items-center gap-1">✨ Ср. карма</div>
+                <div class="text-lg sm:text-xl font-black text-[#14151A] mt-1">${a.avgKarma} / 100</div>
+                <div class="text-[10px] font-semibold text-[#3730A3]/80 mt-0.5">Смен: ${a.periodShiftsCount}</div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Timeline Comparison Chart Card -->
+          <section class="card-soft rounded-3xl p-4 sm:p-5 space-y-3.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base font-extrabold text-[#14151A]">Динамика сотрудников по времени</h3>
+                <p class="text-[11px] text-[#787D8A]">Сравнение кривых по ${state.dashPeriod === 'today' ? 'часам смены (10:00–22:00)' : 'датам периода'}</p>
+              </div>
+
+              <!-- Cumulative vs Interval Toggle -->
+              <div class="inline-flex p-1 rounded-xl bg-[#F4F5F7] border border-slate-200/70 text-[11px] font-bold">
+                <button onclick="toggleDashCumulative(true)"
+                  class="px-2.5 py-1 rounded-lg transition ${state.dashCumulative ? 'bg-white text-[#14151A] shadow-sm' : 'text-slate-500'}">
+                  Накопительно
+                </button>
+                <button onclick="toggleDashCumulative(false)"
+                  class="px-2.5 py-1 rounded-lg transition ${!state.dashCumulative ? 'bg-white text-[#14151A] shadow-sm' : 'text-slate-500'}">
+                  По интервалам
+                </button>
+              </div>
+            </div>
+
+            <!-- Metric Selector Pills -->
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              ${metrics.map(m => `
+                <button onclick="setDashMetric('${m.id}')"
+                  class="px-3 py-1.5 rounded-full text-xs font-bold shrink-0 transition ${state.dashMetric === m.id ? 'bg-[#F7CF46] text-[#14151A] shadow-sm' : 'bg-[#F4F5F7] text-slate-600 hover:bg-slate-200/70'}">
+                  ${m.label}
+                </button>
+              `).join('')}
+            </div>
+
+            <!-- Interactive Employee Legend Filter Pills -->
+            <div class="flex flex-wrap gap-1.5">
+              ${a.series.map(s => {
+                const hidden = Boolean(state.dashHiddenEmps[s.emp.id]);
+                return `
+                  <button onclick="toggleDashEmp('${s.emp.id}')"
+                    class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold border transition ${hidden ? 'bg-[#F4F5F7] border-slate-200 text-slate-400 opacity-60' : 'bg-white border-slate-200/90 text-[#14151A] shadow-xs'}">
+                    <span class="w-2.5 h-2.5 rounded-full" style="background:${s.color.hex}"></span>
+                    <span>${esc(s.emp.name)}</span>
+                    <span class="text-[11px] font-extrabold" style="color:${hidden ? '#94A3B8' : s.color.text}">${formatMetricValue(state.dashMetric, s.latestVal)}</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+
+            ${a.series.length === 0
+              ? '<div class="p-8 text-center text-xs text-slate-500 bg-[#F4F5F7] rounded-2xl">Добавьте консультантов во вкладке «Команда», чтобы видеть сравнение на графике</div>'
+              : renderDashboardChart(a)
+            }
+          </section>
+
+          <!-- Aggregated Employee Performance Cards & Matrix -->
+          <section class="card-soft rounded-3xl p-4 sm:p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base font-extrabold text-[#14151A]">Агрегированные показатели по сотрудникам</h3>
+                <p class="text-[11px] text-[#787D8A]">Личный план месяца: ${formatRub(PERSONAL_MONTHLY_PLAN)} на человека</p>
+              </div>
+              <select onchange="setDashSortBy(this.value)"
+                class="px-3 py-2 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs font-bold text-[#14151A] outline-none">
+                <option value="revenue" ${state.dashSortBy === 'revenue' ? 'selected' : ''}>Сортировка: Выручка</option>
+                <option value="efficiency" ${state.dashSortBy === 'efficiency' ? 'selected' : ''}>Сортировка: Конверсия %</option>
+                <option value="avg_check" ${state.dashSortBy === 'avg_check' ? 'selected' : ''}>Сортировка: Средний чек</option>
+                <option value="rev_per_hour" ${state.dashSortBy === 'rev_per_hour' ? 'selected' : ''}>Сортировка: Выручка/час</option>
+                <option value="sales" ${state.dashSortBy === 'sales' ? 'selected' : ''}>Сортировка: Кол-во продаж</option>
+                <option value="karma" ${state.dashSortBy === 'karma' ? 'selected' : ''}>Сортировка: Карма</option>
+              </select>
+            </div>
+
+            <!-- Mobile & Tablet Clean Employee Summary Cards -->
+            <div class="space-y-3">
+              ${sortedRows.length === 0 ? '<div class="text-xs text-slate-500 text-center py-4">Нет активных консультантов</div>' : sortedRows.map((r, idx) => {
+                const statusDot = r.todayShift
+                  ? (r.todayShift.status === 'working' ? '🟢 В зале' : r.todayShift.status === 'lunch' ? '🍽️ Обед' : r.todayShift.status === 'break' ? '☕ Перерыв' : '🏁 Завершил')
+                  : '⚪ Вне смены';
+                return `
+                  <div class="p-4 rounded-2xl bg-[#F8F9FB] border border-slate-200/75 space-y-3">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                      <div class="flex items-center gap-3">
+                        <div class="w-11 h-11 rounded-2xl bg-white border border-slate-200/80 shadow-xs flex items-center justify-center text-xl relative">
+                          ${r.emp.avatar || '✨'}
+                          <span class="absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full text-[10px] font-black flex items-center justify-center text-white shadow-xs" style="background:${r.color.hex}">
+                            ${idx + 1}
+                          </span>
+                        </div>
+                        <div>
+                          <div class="flex items-center gap-2">
+                            <span class="text-sm font-extrabold text-[#14151A]">${esc(r.emp.name)}</span>
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white border border-slate-200/80 text-slate-600">${statusDot}</span>
+                          </div>
+                          <div class="text-[11px] text-[#787D8A] mt-0.5">
+                            ${r.lvl.badge} Ур. ${r.lvl.level} • Карма <strong class="${r.emp.karma >= 80 ? 'text-emerald-600' : r.emp.karma >= 60 ? 'text-amber-600' : 'text-rose-600'}">${r.emp.karma}</strong> • ${r.shiftHours} ч (${r.reportsCount} отч.)
+                          </div>
+                        </div>
+                      </div>
+
+                      <div class="text-right">
+                        <div class="text-base font-black text-[#14151A]">${formatRub(r.revenue)}</div>
+                        <div class="text-[11px] font-bold text-[#787D8A]">${formatRub(r.revPerHour)} / час</div>
+                      </div>
+                    </div>
+
+                    <!-- Monthly Plan 340,000 Progress -->
+                    <div class="bg-white p-2.5 rounded-xl border border-slate-200/70">
+                      <div class="flex justify-between text-[11px] mb-1">
+                        <span class="font-semibold text-slate-500">План месяца (${formatRub(PERSONAL_MONTHLY_PLAN)})</span>
+                        <span class="font-extrabold text-[#14151A]">${formatRub(r.planRevenue)} (${r.planPct}%)</span>
+                      </div>
+                      <div class="h-2 rounded-full bg-[#F4F5F7] overflow-hidden">
+                        <div class="h-full rounded-full transition-all duration-500" style="width:${r.planPct}%; background:${r.planPct >= 100 ? '#10B981' : r.color.hex}"></div>
+                      </div>
+                    </div>
+
+                    <!-- 4 Aggregated Mini Metrics -->
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                      <div class="px-3 py-2 rounded-xl bg-[#E9F7EF]">
+                        <div class="text-[10px] font-bold text-[#116944]">Продажи / Ср. чек</div>
+                        <div class="font-extrabold text-[#14151A] mt-0.5">${r.sales} шт. • ${formatRub(r.avgCheck)}</div>
+                      </div>
+                      <div class="px-3 py-2 rounded-xl bg-[#FDF0F2]">
+                        <div class="text-[10px] font-bold text-[#9F1239]">Конс. / Конверсия</div>
+                        <div class="font-extrabold text-[#14151A] mt-0.5">${r.consults} • ${r.efficiency}%</div>
+                      </div>
+                      <div class="px-3 py-2 rounded-xl bg-[#FEF8E8]">
+                        <div class="text-[10px] font-bold text-[#92400E]">Карты / Листовки</div>
+                        <div class="font-extrabold text-[#14151A] mt-0.5">${r.cardsIssued}/${r.cardsOffered} • ${r.flyers} л.</div>
+                      </div>
+                      <div class="px-3 py-2 rounded-xl bg-[#EEF3FE]">
+                        <div class="text-[10px] font-bold text-[#3730A3]">Уборка / Опоздания</div>
+                        <div class="font-extrabold text-[#14151A] mt-0.5">${r.cleanDone}/${r.cleanTotal} • ${r.lateCount} опозд.</div>
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <!-- Full Desktop / Scrollable Aggregated Comparison Table -->
+            <div class="pt-2 overflow-x-auto">
+              <div class="text-xs font-extrabold text-[#14151A] mb-2">Сводная таблица сравнения</div>
+              <table class="w-full text-left border-collapse min-w-[780px]">
+                <thead>
+                  <tr class="border-b border-slate-200 text-[10px] font-bold text-[#787D8A] uppercase">
+                    <th class="py-2.5 pr-3">Сотрудник</th>
+                    <th class="py-2.5 px-2">Часы / Отч.</th>
+                    <th class="py-2.5 px-2">Выручка</th>
+                    <th class="py-2.5 px-2">₽ / час</th>
+                    <th class="py-2.5 px-2">План 340к</th>
+                    <th class="py-2.5 px-2">Продажи</th>
+                    <th class="py-2.5 px-2">Ср. чек</th>
+                    <th class="py-2.5 px-2">Конс.</th>
+                    <th class="py-2.5 px-2">Конв. %</th>
+                    <th class="py-2.5 px-2">Карты</th>
+                    <th class="py-2.5 pl-2 text-right">Карма</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 text-xs">
+                  ${sortedRows.map(r => `
+                    <tr class="hover:bg-[#F8F9FB]">
+                      <td class="py-2.5 pr-3 font-extrabold text-[#14151A] flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${r.color.hex}"></span>
+                        <span>${esc(r.emp.name)}</span>
+                      </td>
+                      <td class="py-2.5 px-2 text-slate-600">${r.shiftHours} ч / ${r.reportsCount}</td>
+                      <td class="py-2.5 px-2 font-extrabold text-[#14151A]">${formatRub(r.revenue)}</td>
+                      <td class="py-2.5 px-2 text-slate-700 font-semibold">${formatRub(r.revPerHour)}</td>
+                      <td class="py-2.5 px-2">
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${r.planPct >= 100 ? 'bg-[#E9F7EF] text-[#116944]' : 'bg-[#F4F5F7] text-slate-700'}">${r.planPct}%</span>
+                      </td>
+                      <td class="py-2.5 px-2 font-bold text-[#14151A]">${r.sales}</td>
+                      <td class="py-2.5 px-2 text-slate-700">${formatRub(r.avgCheck)}</td>
+                      <td class="py-2.5 px-2 text-slate-700">${r.consults}</td>
+                      <td class="py-2.5 px-2 font-bold text-emerald-700">${r.efficiency}%</td>
+                      <td class="py-2.5 px-2 text-slate-700">${r.cardsIssued}/${r.cardsOffered}</td>
+                      <td class="py-2.5 pl-2 text-right font-extrabold ${r.emp.karma >= 80 ? 'text-emerald-600' : r.emp.karma >= 60 ? 'text-amber-600' : 'text-rose-600'}">${r.emp.karma}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+                <tfoot>
+                  <tr class="border-t-2 border-slate-200 bg-[#F4F5F7] text-xs font-extrabold text-[#14151A]">
+                    <td class="py-2.5 pr-3 rounded-bl-xl">Итого / Среднее</td>
+                    <td class="py-2.5 px-2">${a.totalHours} ч / ${a.periodReportsCount}</td>
+                    <td class="py-2.5 px-2">${formatRub(a.totalRevenue)}</td>
+                    <td class="py-2.5 px-2">${a.totalHours > 0 ? formatRub(Math.round(a.totalRevenue / a.totalHours)) : '0 ₽'}</td>
+                    <td class="py-2.5 px-2">—</td>
+                    <td class="py-2.5 px-2">${a.totalSales}</td>
+                    <td class="py-2.5 px-2">${formatRub(a.avgTicket)}</td>
+                    <td class="py-2.5 px-2">${a.totalConsults}</td>
+                    <td class="py-2.5 px-2 text-emerald-700">${a.avgEfficiency}%</td>
+                    <td class="py-2.5 px-2">${a.totalCardsIssued}/${a.totalCardsOffered}</td>
+                    <td class="py-2.5 pl-2 text-right rounded-br-xl">${a.avgKarma}</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </section>
+        </div>
+      `;
     }
 
     async function createConsultant(e) {
@@ -1177,13 +1901,13 @@
         body.innerHTML = `
           <form onsubmit="saveEmpPin(event, '${emp.id}')" class="space-y-4">
             <div>
-              <label class="block text-xs font-semibold text-zinc-400 mb-1.5">Новый 4-значный PIN-код</label>
+              <label class="block text-xs font-semibold text-slate-500 mb-1.5">Новый 4-значный PIN-код</label>
               <input id="edit-pin-val" type="text" inputmode="numeric" maxlength="4" pattern="\\d{4}" required value="${esc(emp.pin)}"
-                class="w-full px-4 py-3 rounded-2xl bg-[#0A0A0D] border border-rose-500/30 text-white text-center text-2xl font-extrabold tracking-[0.5em] outline-none focus:border-rose-500" />
+                class="w-full px-4 py-3 rounded-2xl bg-[#F4F5F7] border border-slate-200 text-[#14151A] text-center text-2xl font-extrabold tracking-[0.5em] outline-none focus:border-[#14151A]" />
             </div>
             <div class="flex justify-end gap-2">
-              <button type="button" onclick="closeStaffModal()" class="px-4 py-2.5 rounded-xl text-xs font-bold text-zinc-300 bg-white/5">Отмена</button>
-              <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500">Сохранить PIN</button>
+              <button type="button" onclick="closeStaffModal()" class="px-4 py-2.5 rounded-2xl text-xs font-bold text-slate-600 bg-[#F4F5F7]">Отмена</button>
+              <button type="submit" class="px-5 py-2.5 rounded-2xl text-xs font-extrabold text-[#14151A] bg-[#F7CF46] hover:bg-[#F0C328]">Сохранить PIN</button>
             </div>
           </form>
         `;
@@ -1192,19 +1916,19 @@
         body.innerHTML = `
           <form onsubmit="saveEmpKarma(event, '${emp.id}')" class="space-y-4">
             <div class="grid grid-cols-3 gap-2">
-              <button type="button" onclick="quickKarma('${emp.id}', 10, 'Отличный отзыв')" class="py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold">+10 Отзыв</button>
-              <button type="button" onclick="quickKarma('${emp.id}', 10, 'Выход на замену')" class="py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold">+10 Замена</button>
-              <button type="button" onclick="quickKarma('${emp.id}', -10, 'Опоздание / нарушение')" class="py-2 rounded-xl bg-red-500/15 border border-red-500/30 text-red-300 text-xs font-bold">-10 Штраф</button>
+              <button type="button" onclick="quickKarma('${emp.id}', 10, 'Отличный отзыв')" class="py-2.5 rounded-xl bg-[#E9F7EF] border border-emerald-200 text-[#116944] text-xs font-bold">+10 Отзыв</button>
+              <button type="button" onclick="quickKarma('${emp.id}', 10, 'Выход на замену')" class="py-2.5 rounded-xl bg-[#E9F7EF] border border-emerald-200 text-[#116944] text-xs font-bold">+10 Замена</button>
+              <button type="button" onclick="quickKarma('${emp.id}', -10, 'Опоздание / нарушение')" class="py-2.5 rounded-xl bg-[#FDF0F2] border border-rose-200 text-[#9F1239] text-xs font-bold">-10 Штраф</button>
             </div>
             <div class="grid grid-cols-3 gap-2">
               <input id="edit-karma-delta" type="number" value="5" required placeholder="+/-"
-                class="px-3 py-2.5 rounded-xl bg-[#0A0A0D] border border-white/10 text-white text-sm font-bold" />
+                class="px-3 py-2.5 rounded-xl bg-[#F4F5F7] border border-slate-200 text-[#14151A] text-sm font-bold" />
               <input id="edit-karma-reason" type="text" required placeholder="Причина изменения..."
-                class="col-span-2 px-3 py-2.5 rounded-xl bg-[#0A0A0D] border border-white/10 text-white text-xs" />
+                class="col-span-2 px-3 py-2.5 rounded-xl bg-[#F4F5F7] border border-slate-200 text-[#14151A] text-xs" />
             </div>
             <div class="flex justify-end gap-2">
-              <button type="button" onclick="closeStaffModal()" class="px-4 py-2.5 rounded-xl text-xs font-bold text-zinc-300 bg-white/5">Отмена</button>
-              <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500">Применить</button>
+              <button type="button" onclick="closeStaffModal()" class="px-4 py-2.5 rounded-2xl text-xs font-bold text-slate-600 bg-[#F4F5F7]">Отмена</button>
+              <button type="submit" class="px-5 py-2.5 rounded-2xl text-xs font-extrabold text-[#14151A] bg-[#F7CF46] hover:bg-[#F0C328]">Применить</button>
             </div>
           </form>
         `;
@@ -1320,45 +2044,45 @@
 
     function openRewardModal(id = null) {
       const r = id ? state.data.rewards.find(x => x.id === id) : {
-        id: '', title: '', description: '', type: 'money', active: true, min_revenue: 200000, min_karma: 75, min_level: 3
+        id: '', title: '', description: '', type: 'money', active: true, min_revenue: 340000, min_karma: 80, min_level: 3
       };
       document.getElementById('reward-modal-title').textContent = id ? 'Редактировать награду' : 'Новая награда';
       document.getElementById('reward-modal-body').innerHTML = `
         <form onsubmit="saveReward(event, '${r.id}')" class="space-y-3.5">
           <div>
-            <label class="block text-xs font-semibold text-zinc-400 mb-1">Название</label>
-            <input id="rw-title" required value="${esc(r.title)}" placeholder="Например: +5% к премии за месяц"
-              class="w-full px-3.5 py-2.5 rounded-xl bg-[#0A0A0D] border border-white/10 text-white text-sm outline-none focus:border-rose-500" />
+            <label class="block text-xs font-semibold text-slate-500 mb-1">Название</label>
+            <input id="rw-title" required value="${esc(r.title)}" placeholder="Например: Фигурка до 2 500 ₽ или +2 000 ₽"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F5F7] border border-slate-200 text-[#14151A] text-sm outline-none focus:border-[#14151A]" />
           </div>
           <div>
-            <label class="block text-xs font-semibold text-zinc-400 mb-1">Описание</label>
+            <label class="block text-xs font-semibold text-slate-500 mb-1">Описание</label>
             <input id="rw-desc" value="${esc(r.description)}" placeholder="Короткое пояснение"
-              class="w-full px-3.5 py-2.5 rounded-xl bg-[#0A0A0D] border border-white/10 text-white text-sm outline-none focus:border-rose-500" />
+              class="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F5F7] border border-slate-200 text-[#14151A] text-sm outline-none focus:border-[#14151A]" />
           </div>
           <div>
-            <label class="block text-xs font-semibold text-zinc-400 mb-1">Тип награды</label>
-            <select id="rw-type" class="w-full px-3.5 py-2.5 rounded-xl bg-[#0A0A0D] border border-white/10 text-white text-sm">
+            <label class="block text-xs font-semibold text-slate-500 mb-1">Тип награды</label>
+            <select id="rw-type" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F5F7] border border-slate-200 text-[#14151A] text-sm">
               <option value="money" ${r.type === 'money' ? 'selected' : ''}>💰 Денежная / Материальная (Двойной замок)</option>
               <option value="perk" ${r.type === 'perk' ? 'selected' : ''}>🎁 Бонус за дисциплину</option>
             </select>
           </div>
-          <div class="p-3.5 rounded-2xl bg-rose-600/10 border border-rose-500/25 grid grid-cols-3 gap-2.5">
+          <div class="p-3.5 rounded-2xl bg-[#FEF8E8] border border-amber-200/80 grid grid-cols-3 gap-2.5">
             <div>
-              <label class="block text-[11px] font-semibold text-rose-300 mb-1">Выручка (₽)</label>
-              <input id="rw-rev" type="number" min="0" step="5000" value="${r.min_revenue || 0}" class="w-full px-2.5 py-2 rounded-xl bg-[#0A0A0D] border border-white/10 text-white text-xs font-bold" />
+              <label class="block text-[11px] font-bold text-[#7D5811] mb-1">Выручка (₽)</label>
+              <input id="rw-rev" type="number" min="0" step="5000" value="${r.min_revenue || 0}" class="w-full px-2.5 py-2 rounded-xl bg-white border border-amber-200 text-[#14151A] text-xs font-bold" />
             </div>
             <div>
-              <label class="block text-[11px] font-semibold text-rose-300 mb-1">Мин. карма</label>
-              <input id="rw-karma" type="number" min="0" max="100" value="${r.min_karma || 0}" class="w-full px-2.5 py-2 rounded-xl bg-[#0A0A0D] border border-white/10 text-white text-xs font-bold" />
+              <label class="block text-[11px] font-bold text-[#7D5811] mb-1">Мин. карма</label>
+              <input id="rw-karma" type="number" min="0" max="100" value="${r.min_karma || 0}" class="w-full px-2.5 py-2 rounded-xl bg-white border border-amber-200 text-[#14151A] text-xs font-bold" />
             </div>
             <div>
-              <label class="block text-[11px] font-semibold text-rose-300 mb-1">Мин. уровень</label>
-              <input id="rw-lvl" type="number" min="1" max="5" value="${r.min_level || 1}" class="w-full px-2.5 py-2 rounded-xl bg-[#0A0A0D] border border-white/10 text-white text-xs font-bold" />
+              <label class="block text-[11px] font-bold text-[#7D5811] mb-1">Мин. уровень</label>
+              <input id="rw-lvl" type="number" min="1" max="5" value="${r.min_level || 1}" class="w-full px-2.5 py-2 rounded-xl bg-white border border-amber-200 text-[#14151A] text-xs font-bold" />
             </div>
           </div>
           <div class="flex justify-end gap-2 pt-2">
-            <button type="button" onclick="closeRewardModal()" class="px-4 py-2.5 rounded-xl text-xs font-bold text-zinc-300 bg-white/5">Отмена</button>
-            <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500">Сохранить</button>
+            <button type="button" onclick="closeRewardModal()" class="px-4 py-2.5 rounded-2xl text-xs font-bold text-slate-600 bg-[#F4F5F7]">Отмена</button>
+            <button type="submit" class="px-5 py-2.5 rounded-2xl text-xs font-extrabold text-[#14151A] bg-[#F7CF46] hover:bg-[#F0C328]">Сохранить</button>
           </div>
         </form>
       `;
@@ -1446,12 +2170,12 @@
 
     function renderStatusPill() {
       return IS_SUPABASE
-        ? `<span class="inline-flex items-center gap-1.5 text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>Supabase</span>`
-        : `<span class="inline-flex items-center gap-1.5 text-[10px] font-bold px-2.5 py-1 rounded-full bg-zinc-800 text-zinc-300 border border-white/10"><span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>Демо-режим</span>`;
+        ? `<span class="inline-flex items-center gap-1.5 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#E9F7EF] text-[#116944]"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Supabase</span>`
+        : `<span class="inline-flex items-center gap-1.5 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#FEF8E8] text-[#7D5811]"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Демо-режим</span>`;
     }
 
     // -------------------------------------------------------------------------
-    // 1. PIN-CODE LOGIN SCREEN (UNIYA RED)
+    // 1. PIN-CODE LOGIN SCREEN (CLEAN LIGHT MODE)
     // -------------------------------------------------------------------------
     function renderLoginScreen() {
       const activeConsultants = state.data.employees.filter(e => e.role === 'consultant' && !e.archived);
@@ -1460,26 +2184,26 @@
 
       if (target) {
         return `
-          <div class="min-h-screen flex flex-col items-center justify-center p-5 relative overflow-hidden">
-            <div class="absolute -top-24 -left-24 w-72 h-72 rounded-full bg-red-600/20 blur-3xl pointer-events-none"></div>
-            <div class="absolute -bottom-24 -right-24 w-72 h-72 rounded-full bg-rose-600/15 blur-3xl pointer-events-none"></div>
+          <div class="min-h-screen flex flex-col items-center justify-center p-5 relative overflow-hidden bg-[#F4F5F7]">
+            <div class="absolute -top-24 -left-24 w-72 h-72 rounded-full bg-[#F7CF46]/25 blur-3xl pointer-events-none"></div>
+            <div class="absolute -bottom-24 -right-24 w-72 h-72 rounded-full bg-emerald-200/35 blur-3xl pointer-events-none"></div>
 
             <div class="w-full max-w-xs relative z-10 text-center">
-              <button onclick="cancelLoginPin()" class="mb-6 inline-flex items-center gap-1.5 text-xs font-bold text-zinc-400 hover:text-white transition">
+              <button onclick="cancelLoginPin()" class="mb-6 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border border-slate-200/80 text-xs font-bold text-slate-600 hover:text-[#14151A] shadow-xs transition">
                 ← Назад к выбору
               </button>
 
-              <div class="w-16 h-16 rounded-3xl bg-gradient-to-br from-red-600 to-rose-600 flex items-center justify-center text-3xl mx-auto mb-3 shadow-lg shadow-red-600/35">
+              <div class="w-16 h-16 rounded-3xl bg-white border border-slate-200/80 flex items-center justify-center text-3xl mx-auto mb-3 shadow-md">
                 ${target.avatar || '✨'}
               </div>
-              <h2 class="text-xl font-extrabold text-white">${esc(target.name)}</h2>
-              <p class="text-xs text-zinc-400 mt-1 mb-6">Введите ваш 4-значный PIN-код</p>
+              <h2 class="text-xl font-extrabold text-[#14151A]">${esc(target.name)}</h2>
+              <p class="text-xs text-[#787D8A] mt-1 mb-6">Введите ваш 4-значный PIN-код</p>
 
               <!-- 4 PIN Dots -->
               <div class="flex items-center justify-center gap-4 mb-7 ${state.pinError ? 'animate-shake' : ''}">
                 ${[0, 1, 2, 3].map(i => {
                   const filled = i < state.pinBuffer.length;
-                  return `<div class="w-4 h-4 rounded-full transition-all duration-150 ${state.pinError ? 'bg-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.9)]' : filled ? 'bg-rose-500 scale-110 shadow-[0_0_14px_rgba(225,29,72,0.9)]' : 'bg-white/15 border border-white/20'}"></div>`;
+                  return `<div class="w-4 h-4 rounded-full transition-all duration-150 ${state.pinError ? 'bg-rose-500 scale-110' : filled ? 'bg-[#14151A] scale-110' : 'bg-slate-300/70'}"></div>`;
                 }).join('')}
               </div>
 
@@ -1487,17 +2211,17 @@
               <div class="grid grid-cols-3 gap-3">
                 ${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `
                   <button onclick="pressPinDigit(${n})"
-                    class="h-16 rounded-2xl bg-[#14141B] hover:bg-[#1C1C26] active:scale-95 border border-white/10 hover:border-rose-500/40 text-2xl font-bold text-white shadow-md transition">
+                    class="h-16 rounded-2xl bg-white hover:bg-[#FEF8E8] active:scale-95 border border-slate-200/80 text-2xl font-extrabold text-[#14151A] shadow-xs transition">
                     ${n}
                   </button>
                 `).join('')}
                 <div></div>
                 <button onclick="pressPinDigit(0)"
-                  class="h-16 rounded-2xl bg-[#14141B] hover:bg-[#1C1C26] active:scale-95 border border-white/10 hover:border-rose-500/40 text-2xl font-bold text-white shadow-md transition">
+                  class="h-16 rounded-2xl bg-white hover:bg-[#FEF8E8] active:scale-95 border border-slate-200/80 text-2xl font-extrabold text-[#14151A] shadow-xs transition">
                   0
                 </button>
                 <button onclick="backspacePin()"
-                  class="h-16 rounded-2xl bg-[#14141B]/60 hover:bg-red-600/20 active:scale-95 border border-white/10 text-xl font-bold text-zinc-300 transition">
+                  class="h-16 rounded-2xl bg-white/70 hover:bg-[#FDF0F2] active:scale-95 border border-slate-200/80 text-xl font-bold text-slate-600 transition">
                   ⌫
                 </button>
               </div>
@@ -1507,35 +2231,35 @@
       }
 
       return `
-        <div class="min-h-screen flex flex-col items-center justify-center p-5 relative overflow-hidden">
-          <div class="absolute top-0 left-1/2 -translate-x-1/2 w-96 h-96 rounded-full bg-red-600/15 blur-3xl pointer-events-none"></div>
+        <div class="min-h-screen flex flex-col items-center justify-center p-5 relative overflow-hidden bg-[#F4F5F7]">
+          <div class="absolute top-0 left-1/2 -translate-x-1/2 w-96 h-96 rounded-full bg-[#F7CF46]/20 blur-3xl pointer-events-none"></div>
 
           <div class="w-full max-w-md relative z-10">
             <div class="flex items-center justify-between mb-6">
               <div class="flex items-center gap-3">
-                <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-red-600 via-rose-600 to-red-700 flex items-center justify-center text-white font-black text-base shadow-lg shadow-red-600/40 border border-rose-400/30">
+                <div class="w-11 h-11 rounded-2xl bg-[#14151A] flex items-center justify-center text-[#F7CF46] font-black text-base shadow-md">
                   UN
                 </div>
                 <div>
-                  <h1 class="text-xl font-black tracking-tight text-white leading-none">UNIYA</h1>
-                  <p class="text-xs text-rose-400 font-semibold mt-1">Кабинет консультанта</p>
+                  <h1 class="text-xl font-black tracking-tight text-[#14151A] leading-none">UNIYA</h1>
+                  <p class="text-xs text-[#787D8A] font-semibold mt-1">Кабинет консультанта</p>
                 </div>
               </div>
               ${renderStatusPill()}
             </div>
 
-            <div class="bg-[#14141B]/95 backdrop-blur-xl border border-rose-600/25 rounded-3xl p-5 shadow-2xl">
-              <p class="text-xs font-bold uppercase tracking-wider text-zinc-400 mb-3">Выберите ваш профиль</p>
+            <div class="card-soft rounded-3xl p-5">
+              <p class="text-xs font-bold uppercase tracking-wider text-[#787D8A] mb-3.5">Выберите ваш профиль</p>
 
               <div class="grid grid-cols-2 gap-3 mb-4">
                 ${activeConsultants.map(emp => {
                   const lvl = getLevelInfo(emp.xp);
                   return `
                     <button onclick="selectLoginUser('${emp.id}')"
-                      class="p-4 rounded-2xl bg-[#0A0A0D]/90 hover:bg-rose-600/15 border border-white/10 hover:border-rose-500/60 text-left transition active:scale-[0.98] group">
-                      <div class="text-2xl mb-2">${emp.avatar || '✨'}</div>
-                      <div class="text-sm font-extrabold text-white group-hover:text-rose-400 truncate">${esc(emp.name)}</div>
-                      <div class="text-[11px] text-zinc-400 mt-0.5">Ур. ${lvl.level} • ${lvl.title}</div>
+                      class="p-4 rounded-2xl bg-[#F7F8FA] hover:bg-[#FEF8E8] border border-slate-200/80 hover:border-[#F7CF46] text-left transition active:scale-[0.98] group">
+                      <div class="w-11 h-11 rounded-2xl bg-white border border-slate-200/70 shadow-xs flex items-center justify-center text-2xl mb-2.5">${emp.avatar || '✨'}</div>
+                      <div class="text-sm font-extrabold text-[#14151A] truncate">${esc(emp.name)}</div>
+                      <div class="text-[11px] text-[#787D8A] mt-0.5">Ур. ${lvl.level} • ${lvl.title}</div>
                     </button>
                   `;
                 }).join('')}
@@ -1543,13 +2267,12 @@
 
               ${admin ? `
                 <button onclick="selectLoginUser('${admin.id}')"
-                  class="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-red-600/25 to-rose-600/25 hover:from-red-600/40 hover:to-rose-600/40 border border-rose-500/40 text-rose-200 font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.99]">
+                  class="w-full py-3.5 px-4 rounded-full bg-[#14151A] hover:bg-[#252830] text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-md transition active:scale-[0.99]">
                   <span>👑</span><span>Вход руководителя</span>
                 </button>
               ` : ''}
             </div>
-
-                      </div>
+          </div>
         </div>
       `;
     }
@@ -1575,16 +2298,16 @@
       return `
         <div class="pb-24 md:pb-10">
           <!-- Top Bar -->
-          <header class="sticky top-0 z-30 bg-[#0A0A0D]/90 backdrop-blur-md border-b border-white/10">
+          <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/75">
             <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
               <div class="flex items-center gap-2.5">
-                <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-red-600 to-rose-600 flex items-center justify-center text-xs font-black text-white shadow-md shadow-red-600/30">UN</div>
+                <div class="w-9 h-9 rounded-xl bg-[#14151A] flex items-center justify-center text-xs font-black text-[#F7CF46] shadow-xs">UN</div>
                 <div>
-                  <div class="text-sm font-extrabold text-white leading-none">${esc(user.name)}</div>
+                  <div class="text-sm font-extrabold text-[#14151A] leading-none">${esc(user.name)}</div>
                   <div class="mt-1">${renderStatusPill()}</div>
                 </div>
               </div>
-              <button onclick="logout()" class="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-red-600/20 border border-white/10 text-xs font-bold text-zinc-300 hover:text-rose-300 transition">
+              <button onclick="logout()" class="px-3.5 py-1.5 rounded-full bg-[#F4F5F7] hover:bg-slate-200/80 text-xs font-bold text-slate-700 transition">
                 Выйти
               </button>
             </div>
@@ -1592,12 +2315,12 @@
 
           <!-- Desktop Nav -->
           <div class="hidden md:block max-w-4xl mx-auto px-4 pt-4">
-            <div class="grid grid-cols-4 gap-2 p-1.5 rounded-2xl bg-[#14141B] border border-white/10">
+            <div class="grid grid-cols-4 gap-2 p-1.5 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
               ${tabs.map(t => `
                 <button onclick="setConsultantTab('${t.id}')"
-                  class="py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${state.consultantTab === t.id ? 'bg-gradient-to-r from-red-600 to-rose-600 text-white shadow-lg shadow-red-600/30' : 'text-zinc-400 hover:text-white'}">
+                  class="py-2.5 rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 transition ${state.consultantTab === t.id ? 'bg-[#14151A] text-white shadow-sm' : 'text-[#787D8A] hover:text-[#14151A]'}">
                   <span>${t.icon}</span><span>${t.label}</span>
-                  ${t.badge > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] bg-amber-400 text-zinc-950 font-black">⚠️ ${t.badge}</span>` : ''}
+                  ${t.badge > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] bg-[#F7CF46] text-[#14151A] font-black">⚠️ ${t.badge}</span>` : ''}
                 </button>
               `).join('')}
             </div>
@@ -1607,14 +2330,14 @@
           <main class="max-w-4xl mx-auto px-4 pt-4">${content}</main>
 
           <!-- Mobile Bottom Nav -->
-          <nav class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#14141B]/95 backdrop-blur-lg border-t border-white/10 px-2 py-2">
+          <nav class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-lg border-t border-slate-200/80 px-2 py-2">
             <div class="grid grid-cols-4 gap-1">
               ${tabs.map(t => `
                 <button onclick="setConsultantTab('${t.id}')"
-                  class="relative flex flex-col items-center justify-center py-1.5 rounded-xl transition ${state.consultantTab === t.id ? 'text-rose-400 bg-rose-600/15' : 'text-zinc-400'}">
-                  <span class="text-lg leading-none">${t.icon}</span>
+                  class="relative flex flex-col items-center justify-center py-1.5 rounded-2xl transition ${state.consultantTab === t.id ? 'bg-[#14151A] text-white shadow-xs' : 'text-[#787D8A]'}">
+                  <span class="text-base leading-none">${t.icon}</span>
                   <span class="text-[10px] font-bold mt-1">${t.label}</span>
-                  ${t.badge > 0 ? `<span class="absolute top-0.5 right-3 w-4 h-4 rounded-full bg-amber-400 text-zinc-950 text-[9px] font-black flex items-center justify-center">${t.badge}</span>` : ''}
+                  ${t.badge > 0 ? `<span class="absolute top-0.5 right-3 w-4 h-4 rounded-full bg-[#F7CF46] text-[#14151A] text-[9px] font-black flex items-center justify-center">${t.badge}</span>` : ''}
                 </button>
               `).join('')}
             </div>
@@ -1622,7 +2345,6 @@
         </div>
       `;
     }
-
 
     function renderConsultantShiftCard(user) {
       const shift = getTodayShift(user.id);
@@ -1632,44 +2354,44 @@
         const lunchPreview = calcLunchLimit(hours);
         const isPartial = hours < FULL_SHIFT_HOURS;
         return `
-          <section class="bg-[#14141B] border border-rose-500/40 rounded-3xl p-4 sm:p-5 space-y-3.5 shadow-lg shadow-red-600/10">
+          <section class="card-soft rounded-3xl p-4 sm:p-5 space-y-3.5">
             <div class="flex items-center justify-between gap-2">
               <div>
-                <h2 class="text-base font-extrabold text-white">📍 Начало смены</h2>
-                <p class="text-[11px] text-zinc-400 mt-0.5">Явка к открытию до <strong class="text-rose-400">09:40</strong> (опоздание снижает карму)</p>
+                <h2 class="text-base font-extrabold text-[#14151A]">📍 Начало смены</h2>
+                <p class="text-[11px] text-[#787D8A] mt-0.5">Явка к открытию до <strong class="text-[#14151A]">09:40</strong> (опоздание снижает карму)</p>
               </div>
-              <span class="text-xs font-extrabold px-2.5 py-1 rounded-xl bg-white/5 text-zinc-200">${formatTime(Date.now())}</span>
+              <span class="text-xs font-extrabold px-3 py-1 rounded-full bg-[#F4F5F7] text-[#14151A]">${formatTime(Date.now())}</span>
             </div>
 
-            <div class="p-3.5 rounded-2xl bg-[#0A0A0D]/90 border border-white/10 space-y-2.5">
+            <div class="p-3.5 rounded-2xl bg-[#F8F9FB] border border-slate-200/75 space-y-2.5">
               <div class="flex items-center justify-between text-xs">
-                <span class="font-bold text-zinc-300">Длительность смены сегодня</span>
-                <span class="font-extrabold text-emerald-400">Обед: ${lunchPreview} мин</span>
+                <span class="font-bold text-slate-700">Длительность смены сегодня</span>
+                <span class="font-extrabold px-2.5 py-0.5 rounded-full bg-[#E9F7EF] text-[#116944]">Обед: ${lunchPreview} мин</span>
               </div>
               <div class="grid grid-cols-5 gap-1.5">
                 ${[12, 9, 8, 6, 4].map(h => `
                   <button type="button" onclick="setCheckinHours(${h})"
-                    class="py-2 rounded-xl text-xs font-bold border transition ${hours === h ? 'bg-rose-600/25 border-rose-500 text-white' : 'bg-white/5 border-white/10 text-zinc-400 hover:text-white'}">
+                    class="py-2 rounded-xl text-xs font-extrabold border transition ${hours === h ? 'bg-[#14151A] border-[#14151A] text-white shadow-xs' : 'bg-white border-slate-200 text-slate-600 hover:text-[#14151A]'}">
                     ${h} ч
                   </button>
                 `).join('')}
               </div>
               <div class="flex items-center gap-2 pt-1">
-                <span class="text-[11px] text-zinc-400">Другое кол-во часов:</span>
+                <span class="text-[11px] text-[#787D8A]">Другое кол-во часов:</span>
                 <input type="number" min="1" max="16" value="${hours}" onchange="setCheckinHours(this.value)"
-                  class="w-16 px-2 py-1 rounded-lg bg-[#14141B] border border-white/15 text-xs font-bold text-white text-center outline-none focus:border-rose-500" />
+                  class="w-16 px-2 py-1 rounded-lg bg-white border border-slate-200 text-xs font-bold text-[#14151A] text-center outline-none focus:border-[#14151A]" />
               </div>
               ${isPartial ? `
                 <label class="flex items-center gap-2 pt-1 cursor-pointer select-none">
                   <input type="checkbox" ${state.checkinIsOpening ? 'checked' : ''} onchange="toggleCheckinOpening(this.checked)"
-                    class="w-4 h-4 rounded accent-rose-600" />
-                  <span class="text-[11px] text-zinc-300">Выход к открытию магазина (проверка 09:40)</span>
+                    class="w-4 h-4 rounded accent-[#14151A]" />
+                  <span class="text-[11px] text-slate-700 font-medium">Выход к открытию магазина (проверка 09:40)</span>
                 </label>
               ` : ''}
             </div>
 
             <button onclick="checkInShift()"
-              class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white font-extrabold text-sm shadow-lg shadow-red-600/35 transition active:scale-[0.99]">
+              class="w-full py-3.5 rounded-full bg-[#F7CF46] hover:bg-[#F0C328] text-[#14151A] font-extrabold text-sm shadow-[0_6px_18px_rgba(247,207,70,0.35)] transition active:scale-[0.99]">
               📍 Я пришёл на смену
             </button>
           </section>
@@ -1688,102 +2410,102 @@
       const breakAvail = getBreakAvailability(shift);
 
       const statusBadge = {
-        working: '<span class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/35">🟢 На смене</span>',
-        lunch: '<span class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/35">🍽️ На обеде</span>',
-        break: '<span class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/35">☕ Перерыв</span>',
-        finished: '<span class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-zinc-700 text-zinc-300">🏁 Смена завершена</span>'
+        working: '<span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#E9F7EF] text-[#116944]">🟢 На смене</span>',
+        lunch: '<span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#FEF8E8] text-[#7D5811]">🍽️ На обеде</span>',
+        break: '<span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#EEF3FE] text-[#3730A3]">☕ Перерыв</span>',
+        finished: '<span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#F4F5F7] text-slate-600">🏁 Смена завершена</span>'
       }[shift.status] || '';
 
       return `
-        <section class="bg-[#14141B] border ${shift.status === 'break' && breakOver || shift.status === 'lunch' && lunchOver ? 'border-red-500 pulse-overdue' : 'border-white/10'} rounded-3xl p-4 sm:p-5 space-y-3.5">
+        <section class="card-soft ${shift.status === 'break' && breakOver || shift.status === 'lunch' && lunchOver ? 'border-2 border-red-500 pulse-overdue' : ''} rounded-3xl p-4 sm:p-5 space-y-3.5">
           <div class="flex items-center justify-between gap-2 flex-wrap">
             <div>
               <div class="flex items-center gap-2">
-                <h2 class="text-sm font-extrabold text-white">Смена сегодня (${shift.shift_hours} ч)</h2>
+                <h2 class="text-sm font-extrabold text-[#14151A]">Смена сегодня (${shift.shift_hours} ч)</h2>
                 ${statusBadge}
               </div>
-              <div class="text-[11px] text-zinc-400 mt-1">
-                Приход: <strong class="${shift.late_minutes > 0 ? 'text-red-400' : 'text-emerald-400'}">${formatTime(shift.check_in_at)}</strong>
+              <div class="text-[11px] text-[#787D8A] mt-1">
+                Приход: <strong class="${shift.late_minutes > 0 ? 'text-rose-600' : 'text-emerald-700'}">${formatTime(shift.check_in_at)}</strong>
                 ${shift.late_minutes > 0
-                  ? `<span class="text-red-400 font-bold"> • опоздание ${shift.late_minutes} мин (${shift.checkin_karma} кармы)</span>`
+                  ? `<span class="text-rose-600 font-bold"> • опоздание ${shift.late_minutes} мин (${shift.checkin_karma} кармы)</span>`
                   : shift.is_opening_shift
-                    ? `<span class="text-emerald-400 font-semibold"> • вовремя (+2 кармы)</span>`
-                    : `<span class="text-zinc-400"> • неполный день</span>`
+                    ? `<span class="text-emerald-700 font-semibold"> • вовремя (+2 кармы)</span>`
+                    : `<span class="text-[#787D8A]"> • неполный день</span>`
                 }
               </div>
             </div>
             ${shift.status === 'working' ? `
-              <button onclick="finishShiftConfirm()" class="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-bold text-zinc-300">
+              <button onclick="finishShiftConfirm()" class="px-3.5 py-1.5 rounded-full bg-[#F4F5F7] hover:bg-slate-200/80 text-[11px] font-bold text-slate-700">
                 🏁 Завершить
               </button>
             ` : ''}
           </div>
 
           ${shift.status === 'lunch' ? `
-            <div class="p-4 rounded-2xl ${lunchOver ? 'bg-red-950/60 border-2 border-red-500' : 'bg-amber-500/15 border border-amber-500/35'} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="p-4 rounded-2xl ${lunchOver ? 'bg-[#FDF0F2] border-2 border-rose-500' : 'bg-[#FEF8E8] border border-amber-200'} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <div class="text-xs font-extrabold ${lunchOver ? 'text-red-300' : 'text-amber-300'}">🍽️ Идёт обед: ${lunchActiveMins} мин</div>
-                <div class="text-[11px] text-zinc-300 mt-0.5">
+                <div class="text-xs font-extrabold ${lunchOver ? 'text-rose-700' : 'text-[#7D5811]'}">🍽️ Идёт обед: ${lunchActiveMins} мин</div>
+                <div class="text-[11px] text-slate-700 mt-0.5">
                   Всего использовано: <strong>${lunchUsed} / ${lunchLimit} мин</strong>
-                  ${lunchOver ? `<span class="text-red-400 font-bold"> (превышение на ${Math.abs(lunchLeft)} мин!)</span>` : `(осталось ${lunchLeft} мин)`}
+                  ${lunchOver ? `<span class="text-rose-600 font-bold"> (превышение на ${Math.abs(lunchLeft)} мин!)</span>` : `(осталось ${lunchLeft} мин)`}
                 </div>
               </div>
-              <button onclick="endLunch()" class="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-zinc-950 font-extrabold text-xs shrink-0 transition active:scale-95">
+              <button onclick="endLunch()" class="px-5 py-2.5 rounded-full bg-[#F7CF46] hover:bg-[#F0C328] text-[#14151A] font-extrabold text-xs shrink-0 transition active:scale-95 shadow-xs">
                 Вернуться с обеда
               </button>
             </div>
           ` : shift.status === 'break' ? `
-            <div class="p-4 rounded-2xl ${breakOver ? 'bg-red-950/60 border-2 border-red-500' : 'bg-indigo-500/15 border border-indigo-500/35'} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="p-4 rounded-2xl ${breakOver ? 'bg-[#FDF0F2] border-2 border-rose-500' : 'bg-[#EEF3FE] border border-indigo-200'} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <div class="text-xs font-extrabold ${breakOver ? 'text-red-300' : 'text-indigo-300'}">☕ Идёт перерыв: ${breakActiveMins} / ${BREAK_MAX_MINUTES} мин</div>
-                <div class="text-[11px] text-zinc-300 mt-0.5">
-                  ${breakOver ? `<span class="text-red-400 font-bold">ПРОСРОЧКА на ${breakActiveMins - BREAK_MAX_MINUTES} мин! (-5 кармы)</span>` : `Осталось ${BREAK_MAX_MINUTES - breakActiveMins} мин`}
+                <div class="text-xs font-extrabold ${breakOver ? 'text-rose-700' : 'text-[#3730A3]'}">☕ Идёт перерыв: ${breakActiveMins} / ${BREAK_MAX_MINUTES} мин</div>
+                <div class="text-[11px] text-slate-700 mt-0.5">
+                  ${breakOver ? `<span class="text-rose-600 font-bold">ПРОСРОЧКА на ${breakActiveMins - BREAK_MAX_MINUTES} мин! (-5 кармы)</span>` : `Осталось ${BREAK_MAX_MINUTES - breakActiveMins} мин`}
                 </div>
               </div>
-              <button onclick="endBreak()" class="px-4 py-2.5 rounded-xl bg-indigo-400 hover:bg-indigo-300 text-zinc-950 font-extrabold text-xs shrink-0 transition active:scale-95">
+              <button onclick="endBreak()" class="px-5 py-2.5 rounded-full bg-[#14151A] hover:bg-[#252830] text-white font-extrabold text-xs shrink-0 transition active:scale-95">
                 Вернуться с перерыва
               </button>
             </div>
           ` : shift.status === 'working' ? `
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <!-- Lunch Block -->
-              <div class="p-3.5 rounded-2xl bg-[#0A0A0D]/85 border border-white/10 flex flex-col justify-between gap-2.5">
+              <div class="p-3.5 rounded-2xl bg-[#FEF8E8]/70 border border-amber-200/70 flex flex-col justify-between gap-2.5">
                 <div>
                   <div class="flex items-center justify-between text-xs">
-                    <span class="font-bold text-white">🍽️ Обед (можно делить)</span>
-                    <span class="font-extrabold ${lunchOver ? 'text-red-400' : 'text-emerald-400'}">${lunchUsed} / ${lunchLimit} мин</span>
+                    <span class="font-bold text-[#14151A]">🍽️ Обед (можно делить)</span>
+                    <span class="font-extrabold ${lunchOver ? 'text-rose-600' : 'text-[#7D5811]'}">${lunchUsed} / ${lunchLimit} мин</span>
                   </div>
-                  <div class="h-1.5 rounded-full bg-white/10 overflow-hidden mt-2">
-                    <div class="h-full rounded-full ${lunchOver ? 'bg-red-500' : 'bg-emerald-500'}" style="width:${Math.min(100, Math.round((lunchUsed / Math.max(1, lunchLimit)) * 100))}%"></div>
+                  <div class="h-2 rounded-full bg-white overflow-hidden mt-2">
+                    <div class="h-full rounded-full ${lunchOver ? 'bg-rose-500' : 'bg-[#F7CF46]'}" style="width:${Math.min(100, Math.round((lunchUsed / Math.max(1, lunchLimit)) * 100))}%"></div>
                   </div>
-                  <div class="text-[10px] text-zinc-400 mt-1.5">${lunchOver ? `Лимит превышен на ${Math.abs(lunchLeft)} мин` : `Осталось ${lunchLeft} мин`}</div>
+                  <div class="text-[10px] text-[#7D5811]/85 mt-1.5">${lunchOver ? `Лимит превышен на ${Math.abs(lunchLeft)} мин` : `Осталось ${lunchLeft} мин`}</div>
                 </div>
-                <button onclick="startLunch()" class="w-full py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/35 text-amber-200 text-xs font-extrabold transition active:scale-95">
+                <button onclick="startLunch()" class="w-full py-2.5 rounded-full bg-[#F7CF46] hover:bg-[#F0C328] text-[#14151A] text-xs font-extrabold transition active:scale-95 shadow-xs">
                   Уйти на обед
                 </button>
               </div>
 
               <!-- Break Block -->
-              <div class="p-3.5 rounded-2xl bg-[#0A0A0D]/85 border border-white/10 flex flex-col justify-between gap-2.5">
+              <div class="p-3.5 rounded-2xl bg-[#EEF3FE]/70 border border-indigo-200/70 flex flex-col justify-between gap-2.5">
                 <div>
                   <div class="flex items-center justify-between text-xs">
-                    <span class="font-bold text-white">☕ Перерыв (15 мин)</span>
-                    <span class="text-[11px] font-bold text-zinc-400">Взято: ${breaks.filter(b => b.end).length}</span>
+                    <span class="font-bold text-[#14151A]">☕ Перерыв (15 мин)</span>
+                    <span class="text-[11px] font-bold text-[#3730A3]">Взято: ${breaks.filter(b => b.end).length}</span>
                   </div>
-                  <div class="text-[11px] mt-1.5 ${breakAvail.allowed ? 'text-emerald-400 font-semibold' : 'text-zinc-400'}">
+                  <div class="text-[11px] mt-1.5 ${breakAvail.allowed ? 'text-emerald-700 font-semibold' : 'text-slate-500'}">
                     ${breakAvail.reason}
                   </div>
-                  <div class="text-[10px] text-zinc-500 mt-1">После 11:30 • не чаще 1 раза в 2 часа</div>
+                  <div class="text-[10px] text-slate-500 mt-1">После 11:30 • не чаще 1 раза в 2 часа</div>
                 </div>
                 <button onclick="startBreak()" ${breakAvail.allowed ? '' : 'disabled'}
-                  class="w-full py-2.5 rounded-xl text-xs font-extrabold transition ${breakAvail.allowed ? 'bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/35 text-indigo-200 active:scale-95' : 'bg-white/5 border border-white/5 text-zinc-500 cursor-not-allowed'}">
+                  class="w-full py-2.5 rounded-full text-xs font-extrabold transition ${breakAvail.allowed ? 'bg-[#14151A] hover:bg-[#252830] text-white active:scale-95' : 'bg-white text-slate-400 cursor-not-allowed border border-slate-200'}">
                   ${breakAvail.allowed ? 'Уйти на перерыв' : 'Пока недоступен'}
                 </button>
               </div>
             </div>
           ` : `
-            <div class="text-xs text-zinc-400">
-              Уход: <strong class="text-white">${formatTime(shift.check_out_at)}</strong> • Обед: ${lunchUsed}/${lunchLimit} мин • Перерывов: ${breaks.length}
+            <div class="text-xs text-[#787D8A]">
+              Уход: <strong class="text-[#14151A]">${formatTime(shift.check_out_at)}</strong> • Обед: ${lunchUsed}/${lunchLimit} мин • Перерывов: ${breaks.length}
             </div>
           `}
         </section>
@@ -1794,99 +2516,111 @@
       const lvl = getLevelInfo(user.xp);
       const stats = getEmployeeMonthStats(user);
       const achievements = getEmployeeAchievements(user, stats);
-      const karmaColor = user.karma >= 80 ? 'bg-emerald-500 neon-bar-emerald' : user.karma >= 60 ? 'bg-amber-400' : 'bg-red-500';
+      const karmaColor = user.karma >= 80 ? 'bg-emerald-500' : user.karma >= 60 ? 'bg-[#F7CF46]' : 'bg-rose-500';
+      const planPct = Math.min(100, Math.round((stats.monthRevenue / PERSONAL_MONTHLY_PLAN) * 100));
 
       return `
         <div class="space-y-4">
           ${renderConsultantShiftCard(user)}
 
-          <!-- Rank & XP Card -->
-          <section class="bg-[#14141B] border border-rose-600/30 rounded-3xl p-5 relative overflow-hidden">
-            <div class="absolute -right-8 -top-8 w-40 h-40 rounded-full bg-red-600/20 blur-2xl pointer-events-none"></div>
-            <div class="flex items-center gap-3.5 mb-4">
-              <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-red-600 to-rose-600 flex items-center justify-center text-3xl shadow-lg shadow-red-600/35">
-                ${user.avatar || '✨'}
+          <!-- Rank, XP & Plan Card (Inspired by Reference Bottom Card) -->
+          <section class="card-soft rounded-3xl p-5 space-y-4">
+            <div class="flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3.5">
+                <div class="w-14 h-14 rounded-2xl bg-[#F4F5F7] border border-slate-200/80 flex items-center justify-center text-3xl">
+                  ${user.avatar || '✨'}
+                </div>
+                <div>
+                  <span class="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#E9F7EF] text-[#116944]">
+                    ${lvl.badge} Ур. ${lvl.level} • ${lvl.title}
+                  </span>
+                  <h2 class="text-lg font-extrabold text-[#14151A] mt-1">${esc(user.name)}</h2>
+                </div>
               </div>
+              <div class="text-right">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-[#787D8A]">Выручка месяца</div>
+                <div class="text-xl sm:text-2xl font-black text-[#14151A]">${formatRub(stats.monthRevenue)}</div>
+              </div>
+            </div>
+
+            <!-- Plan & XP Progress Bars -->
+            <div class="space-y-2.5">
               <div>
-                <span class="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-600/20 text-rose-300 border border-rose-500/35">
-                  ${lvl.badge} Ур. ${lvl.level} • ${lvl.title}
-                </span>
-                <h2 class="text-lg font-extrabold text-white mt-1">${esc(user.name)}</h2>
+                <div class="flex justify-between text-xs font-semibold mb-1">
+                  <span class="text-[#787D8A]">План месяца (${formatRub(PERSONAL_MONTHLY_PLAN)})</span>
+                  <span class="font-extrabold text-[#14151A]">${planPct}%</span>
+                </div>
+                <div class="h-2.5 rounded-full bg-[#F4F5F7] overflow-hidden flex">
+                  <div class="h-full rounded-full bg-emerald-500 transition-all duration-500" style="width:${planPct}%"></div>
+                </div>
+              </div>
+
+              <div>
+                <div class="flex justify-between text-xs font-semibold mb-1">
+                  <span class="font-bold text-[#14151A]">${user.xp} XP</span>
+                  <span class="text-[#787D8A]">${lvl.next ? `До «${lvl.next.title}»: ${lvl.next.minXp - user.xp} XP` : 'Максимальный уровень!'}</span>
+                </div>
+                <div class="h-2 rounded-full bg-[#F4F5F7] overflow-hidden">
+                  <div class="h-full rounded-full bg-[#F7CF46] transition-all duration-500" style="width:${lvl.pct}%"></div>
+                </div>
               </div>
             </div>
 
-            <!-- XP Progress -->
-            <div class="mb-4">
-              <div class="flex justify-between text-xs font-semibold mb-1.5">
-                <span class="text-rose-400 font-bold">${user.xp} XP</span>
-                <span class="text-zinc-400">${lvl.next ? `До «${lvl.next.title}»: ${lvl.next.minXp - user.xp} XP` : 'Максимальный уровень!'}</span>
+            <!-- 3 Pastel KPI Pills (Carbs / Protein / Fats style) -->
+            <div class="grid grid-cols-3 gap-2.5">
+              <div class="p-3.5 rounded-2xl bg-[#E9F7EF] text-center">
+                <div class="text-[11px] font-bold text-[#116944]">✨ Карма</div>
+                <div class="text-base sm:text-lg font-black text-[#14151A] mt-0.5">${user.karma} / 100</div>
               </div>
-              <div class="h-2.5 rounded-full bg-white/10 overflow-hidden">
-                <div class="h-full rounded-full bg-gradient-to-r from-red-600 to-rose-500 neon-bar-red transition-all duration-500" style="width:${lvl.pct}%"></div>
+              <div class="p-3.5 rounded-2xl bg-[#FDF0F2] text-center">
+                <div class="text-[11px] font-bold text-[#9F1239]">🛍️ Сегодня</div>
+                <div class="text-base sm:text-lg font-black text-[#14151A] mt-0.5">${stats.todaySales} прод.</div>
               </div>
-            </div>
-
-            <!-- Karma Gauge -->
-            <div class="p-3.5 rounded-2xl bg-[#0A0A0D]/85 border border-white/10">
-              <div class="flex items-center justify-between text-xs mb-1.5">
-                <span class="font-bold text-zinc-300">Карма и дисциплина</span>
-                <span class="font-extrabold ${user.karma >= 80 ? 'text-emerald-400' : user.karma >= 60 ? 'text-amber-400' : 'text-red-400'}">${user.karma} / 100</span>
+              <div class="p-3.5 rounded-2xl bg-[#FEF8E8] text-center">
+                <div class="text-[11px] font-bold text-[#92400E]">🎯 Эфф.</div>
+                <div class="text-base sm:text-lg font-black text-[#14151A] mt-0.5">${stats.todayAvgEff}%</div>
               </div>
-              <div class="h-2 rounded-full bg-white/10 overflow-hidden">
-                <div class="h-full rounded-full transition-all duration-500 ${karmaColor}" style="width:${user.karma}%"></div>
-              </div>
-            </div>
-          </section>
-
-          <!-- Today KPIs -->
-          <section class="grid grid-cols-3 gap-2.5">
-            <div class="bg-[#14141B] border border-white/10 rounded-2xl p-3.5">
-              <div class="text-[10px] font-semibold text-zinc-400">Выручка (месяц)</div>
-              <div class="text-sm sm:text-base font-extrabold text-white mt-1">${formatRub(stats.monthRevenue)}</div>
-            </div>
-            <div class="bg-[#14141B] border border-white/10 rounded-2xl p-3.5">
-              <div class="text-[10px] font-semibold text-zinc-400">Продажи сегодня</div>
-              <div class="text-sm sm:text-base font-extrabold text-rose-400 mt-1">${stats.todaySales} шт.</div>
-            </div>
-            <div class="bg-[#14141B] border border-white/10 rounded-2xl p-3.5">
-              <div class="text-[10px] font-semibold text-zinc-400">Ср. эфф. сегодня</div>
-              <div class="text-sm sm:text-base font-extrabold text-emerald-400 mt-1">${stats.todayAvgEff}%</div>
             </div>
           </section>
 
           <!-- Achievements -->
-          <section class="bg-[#14141B] border border-white/10 rounded-3xl p-4 sm:p-5">
+          <section class="card-soft rounded-3xl p-4 sm:p-5">
             <div class="flex items-center justify-between mb-3">
-              <h3 class="text-sm font-extrabold text-white">Ачивки UNIYA</h3>
-              <span class="text-[11px] font-bold text-emerald-400">${achievements.filter(a => a.unlocked).length} / ${achievements.length}</span>
+              <h3 class="text-sm font-extrabold text-[#14151A]">Ачивки UNIYA</h3>
+              <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#E9F7EF] text-[#116944]">${achievements.filter(a => a.unlocked).length} / ${achievements.length}</span>
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
               ${achievements.map(a => `
-                <div class="p-2.5 rounded-2xl border text-center transition ${a.unlocked ? 'bg-emerald-500/10 border-emerald-500/35' : 'bg-[#0A0A0D]/70 border-white/5 opacity-45 grayscale'}">
+                <div class="p-2.5 rounded-2xl border text-center transition ${a.unlocked ? 'bg-[#FEF8E8] border-amber-200/80' : 'bg-[#F8F9FB] border-slate-200/60 opacity-50 grayscale'}">
                   <div class="text-xl mb-1">${a.icon}</div>
-                  <div class="text-[11px] font-extrabold text-white leading-tight">${a.title}</div>
-                  <div class="text-[9px] text-zinc-400 mt-0.5">${a.desc}</div>
+                  <div class="text-[11px] font-extrabold text-[#14151A] leading-tight">${a.title}</div>
+                  <div class="text-[9px] text-[#787D8A] mt-0.5">${a.desc}</div>
                 </div>
               `).join('')}
             </div>
           </section>
 
-          <!-- Personal History -->
-          <section class="bg-[#14141B] border border-white/10 rounded-3xl p-4 sm:p-5">
-            <h3 class="text-sm font-extrabold text-white mb-3">Мои последние отчёты (${stats.reports.length})</h3>
-            ${stats.reports.length === 0 ? '<p class="text-xs text-zinc-400">Отчётов пока нет. Отправьте первый во вкладке «Отчёт»!</p>' : `
-              <div class="space-y-2.5">
+          <!-- Personal History (Clean White List with Dividers like Screenshot) -->
+          <section class="card-soft rounded-3xl p-4 sm:p-5">
+            <h3 class="text-sm font-extrabold text-[#14151A] mb-2">Мои последние отчёты (${stats.reports.length})</h3>
+            ${stats.reports.length === 0 ? '<p class="text-xs text-[#787D8A] py-2">Отчётов пока нет. Отправьте первый во вкладке «Отчёт»!</p>' : `
+              <div class="divide-y divide-slate-100">
                 ${stats.reports.slice(0, 10).map(r => `
-                  <div class="p-3.5 rounded-2xl bg-[#0A0A0D]/80 border border-white/5 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <div class="text-xs font-bold text-white">${formatDate(r.created_at)} • ${esc(r.hour_slot)}</div>
-                      <div class="text-[11px] text-zinc-400 mt-0.5">
-                        Конс: ${r.consults}/${r.norm_consults} • Лист: ${r.flyers}/${r.norm_flyers} • Карты: ${r.cards_issued}/${r.cards_offered}
+                  <div class="py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <div class="w-10 h-10 rounded-2xl bg-[#F4F5F7] flex items-center justify-center text-sm font-extrabold text-[#14151A] shrink-0">
+                        ${esc(r.hour_slot.split('–')[0])}
+                      </div>
+                      <div class="min-w-0">
+                        <div class="text-xs font-extrabold text-[#14151A] truncate">${formatDate(r.created_at)} • ${esc(r.hour_slot)}</div>
+                        <div class="text-[11px] text-[#787D8A] mt-0.5 truncate">
+                          Конс: ${r.consults}/${r.norm_consults} • Лист: ${r.flyers}/${r.norm_flyers} • Карты: ${r.cards_issued}/${r.cards_offered}
+                        </div>
                       </div>
                     </div>
-                    <div class="text-right">
-                      <div class="text-xs font-extrabold text-rose-400">${r.personal_sales} прод. • ${formatRub(r.personal_revenue)}</div>
-                      <div class="text-[11px] font-bold text-emerald-400">Эфф: ${r.efficiency}% | КПД500: ${r.kpd_500}%</div>
+                    <div class="text-right shrink-0">
+                      <div class="text-xs font-extrabold text-[#14151A]">${r.personal_sales} прод. • ${formatRub(r.personal_revenue)}</div>
+                      <div class="text-[11px] font-bold text-emerald-700">Эфф: ${r.efficiency}% | КПД500: ${r.kpd_500}%</div>
                     </div>
                   </div>
                 `).join('')}
@@ -1903,109 +2637,112 @@
 
       return `
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <form onsubmit="startReportSubmit(event)" class="lg:col-span-7 bg-[#14141B] border border-white/10 rounded-3xl p-4 sm:p-5 space-y-4">
+          <form onsubmit="startReportSubmit(event)" class="lg:col-span-7 card-soft rounded-3xl p-4 sm:p-5 space-y-4">
             <div class="flex items-center justify-between">
-              <h2 class="text-base font-extrabold text-white">Почасовой отчёт</h2>
-              <span class="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-rose-600/20 text-rose-300 border border-rose-500/30">⚡ Авторасчёт</span>
+              <div>
+                <h2 class="text-base font-extrabold text-[#14151A]">Почасовой отчёт</h2>
+                <p class="text-[11px] text-[#787D8A]">Данные вносятся строго за 1 выбранный час</p>
+              </div>
+              <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#E9F7EF] text-[#116944]">⚡ Авторасчёт</span>
             </div>
 
             <div class="grid grid-cols-2 gap-3">
               <div>
-                <label class="block text-[11px] font-semibold text-zinc-400 mb-1">Час</label>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">Час</label>
                 <select onchange="updateReportField('hour_slot', this.value)"
-                  class="w-full px-3 py-2.5 rounded-xl bg-[#0A0A0D] border border-white/10 text-sm font-bold text-white outline-none">
+                  class="w-full px-3 py-2.5 rounded-xl bg-[#F4F5F7] border border-slate-200 text-sm font-bold text-[#14151A] outline-none">
                   ${HOUR_SLOTS.map(s => `<option value="${s}" ${f.hour_slot === s ? 'selected' : ''}>${s}</option>`).join('')}
                 </select>
               </div>
               <div>
-                <label class="block text-[11px] font-semibold text-zinc-400 mb-1">Консультантов на смене</label>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">Консультантов на смене</label>
                 <input type="number" min="1" max="10" value="${f.staff_count}" oninput="updateReportField('staff_count', this.value)"
-                  class="w-full px-3 py-2.5 rounded-xl bg-[#0A0A0D] border border-white/10 text-sm font-bold text-white outline-none focus:border-rose-500" />
+                  class="w-full px-3 py-2.5 rounded-xl bg-[#F4F5F7] border border-slate-200 text-sm font-bold text-[#14151A] outline-none focus:border-[#14151A]" />
               </div>
             </div>
 
             <div class="grid grid-cols-2 gap-3">
-              ${renderDarkInput('people', 'Трафик (люди)', f.people)}
-              ${renderDarkInput('consults', 'Мои консультации', f.consults)}
-              ${renderDarkInput('flyers', 'Листовки', f.flyers)}
-              ${renderDarkInput('cards_offered', 'Предложено карт', f.cards_offered)}
-              ${renderDarkInput('cards_issued', 'Оформлено карт', f.cards_issued)}
-              ${renderDarkInput('personal_sales', 'Личные продажи (шт)', f.personal_sales)}
-              ${renderDarkInput('personal_revenue', 'Личная выручка (₽)', f.personal_revenue)}
-              ${renderDarkInput('total_checks', 'Всего чеков', f.total_checks)}
+              ${renderLightInput('people', 'Трафик (люди)', f.people)}
+              ${renderLightInput('consults', 'Мои консультации', f.consults)}
+              ${renderLightInput('flyers', 'Листовки', f.flyers)}
+              ${renderLightInput('cards_offered', 'Предложено карт', f.cards_offered)}
+              ${renderLightInput('cards_issued', 'Оформлено карт', f.cards_issued)}
+              ${renderLightInput('personal_sales', 'Личные продажи (шт)', f.personal_sales)}
+              ${renderLightInput('personal_revenue', 'Личная выручка (₽)', f.personal_revenue)}
+              ${renderLightInput('total_checks', 'Всего чеков', f.total_checks)}
               <div class="col-span-2">
-                ${renderDarkInput('checks_500', 'Чеков от 500 ₽', f.checks_500)}
+                ${renderLightInput('checks_500', 'Чеков от 500 ₽', f.checks_500)}
               </div>
             </div>
 
             <button type="submit"
-              class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white font-extrabold text-sm shadow-lg shadow-red-600/35 transition active:scale-[0.99]">
+              class="w-full py-3.5 rounded-full bg-[#F7CF46] hover:bg-[#F0C328] text-[#14151A] font-extrabold text-sm shadow-[0_6px_18px_rgba(247,207,70,0.35)] transition active:scale-[0.99]">
               🚀 Отправить отчёт
             </button>
           </form>
 
-          <div class="lg:col-span-5 bg-[#14141B] border border-white/10 rounded-3xl p-4 sm:p-5">
-            <h3 class="text-sm font-extrabold text-white mb-3">Живые показатели</h3>
+          <div class="lg:col-span-5 card-soft rounded-3xl p-4 sm:p-5 h-fit">
+            <h3 class="text-sm font-extrabold text-[#14151A] mb-3">Живые показатели</h3>
             <div id="live-metrics-box">${renderLiveMetrics(m)}</div>
           </div>
         </div>
       `;
     }
 
-    function renderDarkInput(field, label, val) {
+    function renderLightInput(field, label, val) {
       return `
         <div>
-          <label class="block text-[11px] font-semibold text-zinc-400 mb-1 truncate">${label}</label>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1 truncate">${label}</label>
           <input type="number" min="0" value="${val}" oninput="updateReportField('${field}', this.value)"
-            class="w-full px-3 py-2.5 rounded-xl bg-[#0A0A0D] border border-white/10 focus:border-rose-500 text-sm font-bold text-white outline-none transition" />
+            class="w-full px-3 py-2.5 rounded-xl bg-[#F4F5F7] border border-slate-200 focus:border-[#14151A] focus:bg-white text-sm font-bold text-[#14151A] outline-none transition" />
         </div>
       `;
     }
 
     function renderLiveMetrics(m) {
       const badge = (pct) => pct >= 100
-        ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+        ? 'bg-[#E9F7EF] text-[#116944]'
         : pct >= 70
-          ? 'bg-amber-500/15 border-amber-500/35 text-amber-300'
-          : 'bg-red-500/15 border-red-500/35 text-red-300';
+          ? 'bg-[#FEF8E8] text-[#7D5811]'
+          : 'bg-[#FDF0F2] text-[#9F1239]';
 
       return `
         <div class="space-y-2.5">
-          <div class="p-3 rounded-2xl border flex items-center justify-between ${badge(m.pct_consults)}">
+          <div class="p-3.5 rounded-2xl flex items-center justify-between ${badge(m.pct_consults)}">
             <div>
-              <div class="text-xs font-bold">Норма консультаций</div>
+              <div class="text-xs font-extrabold">Норма консультаций</div>
               <div class="text-[10px] opacity-80">План: ${m.norm_consults}</div>
             </div>
-            <div class="text-base font-extrabold">${m.pct_consults}%</div>
+            <div class="text-base font-black">${m.pct_consults}%</div>
           </div>
-          <div class="p-3 rounded-2xl border flex items-center justify-between ${badge(m.pct_flyers)}">
+          <div class="p-3.5 rounded-2xl flex items-center justify-between ${badge(m.pct_flyers)}">
             <div>
-              <div class="text-xs font-bold">Норма листовок</div>
+              <div class="text-xs font-extrabold">Норма листовок</div>
               <div class="text-[10px] opacity-80">План: ${m.norm_flyers}</div>
             </div>
-            <div class="text-base font-extrabold">${m.pct_flyers}%</div>
+            <div class="text-base font-black">${m.pct_flyers}%</div>
           </div>
           <div class="grid grid-cols-2 gap-2.5">
-            <div class="p-3 rounded-2xl bg-rose-600/10 border border-rose-500/25">
-              <div class="text-[10px] text-rose-300 font-semibold">Эффективность</div>
-              <div class="text-lg font-extrabold text-white mt-0.5">${m.efficiency}%</div>
+            <div class="p-3 rounded-2xl bg-[#FDF0F2]">
+              <div class="text-[10px] text-[#9F1239] font-bold">Эффективность</div>
+              <div class="text-lg font-black text-[#14151A] mt-0.5">${m.efficiency}%</div>
             </div>
-            <div class="p-3 rounded-2xl bg-white/5 border border-white/10">
-              <div class="text-[10px] text-zinc-300 font-semibold">Конверсия в карту</div>
-              <div class="text-lg font-extrabold text-white mt-0.5">${m.card_conv}%</div>
+            <div class="p-3 rounded-2xl bg-[#EEF3FE]">
+              <div class="text-[10px] text-[#3730A3] font-bold">Конверсия в карту</div>
+              <div class="text-lg font-black text-[#14151A] mt-0.5">${m.card_conv}%</div>
             </div>
-            <div class="p-3 rounded-2xl bg-white/5 border border-white/10">
-              <div class="text-[10px] text-zinc-400 font-semibold">КПД чеков общий</div>
-              <div class="text-base font-extrabold text-white mt-0.5">${m.kpd_total}%</div>
+            <div class="p-3 rounded-2xl bg-[#F4F5F7]">
+              <div class="text-[10px] text-slate-600 font-bold">КПД чеков общий</div>
+              <div class="text-base font-black text-[#14151A] mt-0.5">${m.kpd_total}%</div>
             </div>
-            <div class="p-3 rounded-2xl bg-white/5 border border-white/10">
-              <div class="text-[10px] text-zinc-400 font-semibold">КПД чеков от 500 ₽</div>
-              <div class="text-base font-extrabold text-white mt-0.5">${m.kpd_500}%</div>
+            <div class="p-3 rounded-2xl bg-[#F4F5F7]">
+              <div class="text-[10px] text-slate-600 font-bold">КПД чеков от 500 ₽</div>
+              <div class="text-base font-black text-[#14151A] mt-0.5">${m.kpd_500}%</div>
             </div>
           </div>
-          <div class="p-3 rounded-2xl bg-emerald-500/15 border border-emerald-500/35 flex items-center justify-between">
-            <span class="text-xs font-bold text-emerald-300">Опыт за этот отчёт</span>
-            <span class="text-sm font-black text-emerald-400">+${m.xp_earned} XP</span>
+          <div class="p-3.5 rounded-2xl bg-[#E9F7EF] flex items-center justify-between">
+            <span class="text-xs font-extrabold text-[#116944]">Опыт за этот отчёт</span>
+            <span class="text-sm font-black text-emerald-700">+${m.xp_earned} XP</span>
           </div>
         </div>
       `;
@@ -2016,38 +2753,38 @@
 
       return `
         <div class="space-y-3">
-          <div class="bg-[#14141B] border border-white/10 rounded-3xl p-4 flex items-center justify-between">
+          <div class="card-soft rounded-3xl p-4 flex items-center justify-between">
             <div>
-              <h2 class="text-base font-extrabold text-white">Зоны уборки</h2>
-              <p class="text-[11px] text-zinc-400">Вовремя: <span class="text-emerald-400 font-bold">+3 кармы</span> • Просрочка: <span class="text-amber-400 font-bold">-5 кармы</span></p>
+              <h2 class="text-base font-extrabold text-[#14151A]">Зоны уборки</h2>
+              <p class="text-[11px] text-[#787D8A]">Вовремя: <span class="text-emerald-700 font-bold">+3 кармы</span> • Просрочка: <span class="text-rose-600 font-bold">-5 кармы</span></p>
             </div>
-            <span class="text-xs font-bold px-3 py-1 rounded-xl bg-white/5 text-zinc-300">${tasks.filter(t => t.completed).length}/${tasks.length}</span>
+            <span class="text-xs font-extrabold px-3 py-1 rounded-full bg-[#F4F5F7] text-[#14151A]">${tasks.filter(t => t.completed).length}/${tasks.length}</span>
           </div>
 
-          ${tasks.length === 0 ? '<div class="bg-[#14141B] rounded-3xl p-8 text-center text-xs text-zinc-400 border border-white/10">На сегодня зон уборки нет 🎉</div>' : tasks.map(t => {
+          ${tasks.length === 0 ? '<div class="card-soft rounded-3xl p-8 text-center text-xs text-[#787D8A]">На сегодня зон уборки нет 🎉</div>' : tasks.map(t => {
             const st = getCleaningStatus(t);
-            let cls = 'bg-[#14141B] border-white/10';
-            let badge = 'bg-white/10 text-zinc-300';
-            if (st.key === 'overdue') { cls = 'bg-red-950/60 border-2 border-red-500 pulse-overdue'; badge = 'bg-amber-400 text-zinc-950 font-black'; }
-            else if (st.key === 'soon') { cls = 'bg-amber-950/40 border-2 border-amber-400'; badge = 'bg-amber-400 text-zinc-950 font-bold'; }
-            else if (st.key === 'scheduled') { cls = 'bg-indigo-950/35 border border-indigo-500/35'; badge = 'bg-indigo-500/20 text-indigo-300'; }
-            else if (st.key === 'done') { cls = 'bg-emerald-950/35 border border-emerald-500/35 opacity-85'; badge = 'bg-emerald-500/20 text-emerald-300'; }
+            let cls = 'card-soft';
+            let badge = 'bg-[#F4F5F7] text-slate-600';
+            if (st.key === 'overdue') { cls = 'bg-[#FFF5F5] border-2 border-red-500 pulse-overdue'; badge = 'bg-rose-600 text-white font-black'; }
+            else if (st.key === 'soon') { cls = 'bg-[#FEF8E8] border-2 border-amber-400'; badge = 'bg-[#F7CF46] text-[#14151A] font-extrabold'; }
+            else if (st.key === 'scheduled') { cls = 'bg-[#EEF3FE] border border-indigo-200'; badge = 'bg-white text-[#3730A3]'; }
+            else if (st.key === 'done') { cls = 'bg-[#E9F7EF]/80 border border-emerald-200 opacity-85'; badge = 'bg-white text-[#116944]'; }
 
             return `
               <div class="rounded-3xl p-4 border flex items-center justify-between gap-3 ${cls}">
                 <div class="min-w-0">
-                  <div class="text-sm font-extrabold text-white flex items-center gap-1.5 ${t.completed ? 'line-through text-zinc-400' : ''}">
+                  <div class="text-sm font-extrabold text-[#14151A] flex items-center gap-1.5 ${t.completed ? 'line-through text-slate-400' : ''}">
                     ${st.key === 'overdue' ? '<span class="text-base shrink-0">⚠️</span>' : st.key === 'scheduled' ? '<span class="text-base shrink-0">🕒</span>' : ''}
                     <span>${esc(t.zone)}</span>
                   </div>
                   <div class="flex items-center gap-2 mt-1.5 flex-wrap">
                     <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full ${badge}">${st.label}</span>
-                    <span class="text-[11px] text-zinc-400">${formatDeadline(t.deadline)}</span>
+                    <span class="text-[11px] text-[#787D8A]">${formatDeadline(t.deadline)}</span>
                   </div>
                 </div>
                 ${!t.completed ? `
                   <button onclick="completeCleaning('${t.id}')"
-                    class="w-11 h-11 rounded-2xl shrink-0 flex items-center justify-center text-lg font-bold transition active:scale-90 ${st.key === 'overdue' ? 'bg-amber-400 text-zinc-950 shadow-lg' : 'bg-gradient-to-r from-red-600 to-rose-600 text-white shadow-md shadow-red-600/30'}">
+                    class="w-11 h-11 rounded-2xl shrink-0 flex items-center justify-center text-lg font-extrabold transition active:scale-90 ${st.key === 'overdue' ? 'bg-rose-600 text-white shadow-md' : 'bg-[#F7CF46] text-[#14151A] shadow-xs'}">
                     ✓
                   </button>
                 ` : `<span class="text-xl shrink-0">✅</span>`}
@@ -2066,8 +2803,8 @@
       return `
         <div class="space-y-4">
           <div>
-            <h2 class="text-base font-extrabold text-white">Награды • Двойной замок 🔐</h2>
-            <p class="text-xs text-zinc-400">Премия открывается только при выполнении обоих условий</p>
+            <h2 class="text-base font-extrabold text-[#14151A]">Награды • Двойной замок 🔐</h2>
+            <p class="text-xs text-[#787D8A]">Премия открывается только при выполнении обоих условий</p>
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -2084,38 +2821,38 @@
               const unlocked = finOk && gameOk;
 
               return `
-                <div class="bg-[#14141B] rounded-3xl p-4 sm:p-5 border ${unlocked ? 'border-emerald-400/60 shadow-[0_0_20px_rgba(16,185,129,0.18)]' : 'border-white/10'}">
+                <div class="card-soft rounded-3xl p-4 sm:p-5 ${unlocked ? 'border-2 border-emerald-400' : ''}">
                   <div class="flex items-center justify-between gap-2 mb-2">
-                    <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full ${r.type === 'money' ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30' : 'bg-rose-600/20 text-rose-300 border border-rose-500/30'}">
+                    <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full ${r.type === 'money' ? 'bg-[#FEF8E8] text-[#7D5811]' : 'bg-[#EEF3FE] text-[#3730A3]'}">
                       ${r.type === 'money' ? '💰 Денежная' : '🎁 Дисциплина'}
                     </span>
-                    <span class="text-xs font-extrabold ${unlocked ? 'text-emerald-400' : 'text-zinc-400'}">
+                    <span class="text-xs font-extrabold ${unlocked ? 'text-emerald-700' : 'text-slate-400'}">
                       ${unlocked ? '🔓 Открыто' : '🔒 Закрыто'}
                     </span>
                   </div>
-                  <h3 class="text-base font-extrabold text-white">${esc(r.title)}</h3>
-                  <p class="text-xs text-zinc-400 mt-0.5 mb-4">${esc(r.description)}</p>
+                  <h3 class="text-base font-extrabold text-[#14151A]">${esc(r.title)}</h3>
+                  <p class="text-xs text-[#787D8A] mt-0.5 mb-4">${esc(r.description)}</p>
 
                   <div class="space-y-2.5">
                     ${hasFin ? `
-                      <div class="p-3 rounded-2xl bg-[#0A0A0D]/80 border ${finOk ? 'border-emerald-500/35' : 'border-white/10'}">
+                      <div class="p-3 rounded-2xl bg-[#F8F9FB] border ${finOk ? 'border-emerald-200' : 'border-slate-200/70'}">
                         <div class="flex justify-between text-xs mb-1">
-                          <span class="font-bold text-zinc-300">💵 Финансовый замок</span>
-                          <span class="font-extrabold ${finOk ? 'text-emerald-400' : 'text-amber-300'}">${formatRub(stats.monthRevenue)} / ${formatRub(r.min_revenue)}</span>
+                          <span class="font-bold text-slate-700">💵 Финансовый замок</span>
+                          <span class="font-extrabold ${finOk ? 'text-emerald-700' : 'text-[#7D5811]'}">${formatRub(stats.monthRevenue)} / ${formatRub(r.min_revenue)}</span>
                         </div>
-                        <div class="h-1.5 rounded-full bg-white/10 overflow-hidden">
-                          <div class="h-full rounded-full ${finOk ? 'bg-emerald-500' : 'bg-amber-400'}" style="width:${finPct}%"></div>
+                        <div class="h-2 rounded-full bg-white overflow-hidden">
+                          <div class="h-full rounded-full ${finOk ? 'bg-emerald-500' : 'bg-[#F7CF46]'}" style="width:${finPct}%"></div>
                         </div>
                       </div>
                     ` : ''}
 
-                    <div class="p-3 rounded-2xl bg-[#0A0A0D]/80 border ${gameOk ? 'border-emerald-500/35' : 'border-white/10'}">
+                    <div class="p-3 rounded-2xl bg-[#F8F9FB] border ${gameOk ? 'border-emerald-200' : 'border-slate-200/70'}">
                       <div class="flex justify-between text-xs mb-1">
-                        <span class="font-bold text-zinc-300">⚡ Игровой замок</span>
-                        <span class="font-extrabold ${gameOk ? 'text-emerald-400' : 'text-rose-400'}">Карма ${user.karma}/${r.min_karma} • Ур.${lvl.level}/${r.min_level}</span>
+                        <span class="font-bold text-slate-700">⚡ Игровой замок</span>
+                        <span class="font-extrabold ${gameOk ? 'text-emerald-700' : 'text-rose-600'}">Карма ${user.karma}/${r.min_karma} • Ур.${lvl.level}/${r.min_level}</span>
                       </div>
-                      <div class="h-1.5 rounded-full bg-white/10 overflow-hidden">
-                        <div class="h-full rounded-full ${gameOk ? 'bg-emerald-500' : 'bg-gradient-to-r from-red-600 to-rose-500'}" style="width:${gamePct}%"></div>
+                      <div class="h-2 rounded-full bg-white overflow-hidden">
+                        <div class="h-full rounded-full ${gameOk ? 'bg-emerald-500' : 'bg-[#14151A]'}" style="width:${gamePct}%"></div>
                       </div>
                     </div>
                   </div>
@@ -2128,11 +2865,12 @@
     }
 
     // -------------------------------------------------------------------------
-    // 3. ADMIN PANEL
+    // 3. ADMIN PANEL (LIGHT MODE + EXECUTIVE DASHBOARD)
     // -------------------------------------------------------------------------
     function renderAdminShell(admin) {
       const overdueAll = state.data.cleaning_tasks.filter(c => isTaskOverdue(c)).length;
       const tabs = [
+        { id: 'dashboard', icon: '📊', label: 'Дашборд' },
         { id: 'pulse', icon: '⚡', label: 'Пульс' },
         { id: 'team', icon: '👥', label: 'Команда' },
         { id: 'cleaning', icon: '🧹', label: 'Уборка', badge: overdueAll },
@@ -2140,35 +2878,36 @@
       ];
 
       let content = '';
-      if (state.adminTab === 'pulse') content = renderAdminPulse();
+      if (state.adminTab === 'dashboard') content = renderAdminDashboard();
+      else if (state.adminTab === 'pulse') content = renderAdminPulse();
       else if (state.adminTab === 'team') content = renderAdminTeam();
       else if (state.adminTab === 'cleaning') content = renderAdminCleaning();
       else if (state.adminTab === 'rewards_rules') content = renderAdminRewardsRules();
 
       return `
         <div class="pb-24 md:pb-10">
-          <header class="sticky top-0 z-30 bg-[#0A0A0D]/90 backdrop-blur-md border-b border-white/10">
+          <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/75">
             <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
               <div class="flex items-center gap-2.5">
-                <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-red-600 to-rose-600 flex items-center justify-center text-sm shadow-md shadow-red-600/30">👑</div>
+                <div class="w-9 h-9 rounded-xl bg-[#14151A] flex items-center justify-center text-sm shadow-xs">👑</div>
                 <div>
-                  <div class="text-sm font-extrabold text-white leading-none">UNIYA • Руководитель</div>
+                  <div class="text-sm font-extrabold text-[#14151A] leading-none">UNIYA • Руководитель</div>
                   <div class="mt-1">${renderStatusPill()}</div>
                 </div>
               </div>
-              <button onclick="logout()" class="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-red-600/20 border border-white/10 text-xs font-bold text-zinc-300">
+              <button onclick="logout()" class="px-3.5 py-1.5 rounded-full bg-[#F4F5F7] hover:bg-slate-200/80 text-xs font-bold text-slate-700 transition">
                 Выйти
               </button>
             </div>
           </header>
 
           <div class="hidden md:block max-w-5xl mx-auto px-4 pt-4">
-            <div class="grid grid-cols-4 gap-2 p-1.5 rounded-2xl bg-[#14141B] border border-white/10">
+            <div class="grid grid-cols-5 gap-2 p-1.5 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
               ${tabs.map(t => `
                 <button onclick="setAdminTab('${t.id}')"
-                  class="py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition ${state.adminTab === t.id ? 'bg-gradient-to-r from-red-600 to-rose-600 text-white shadow-lg shadow-red-600/30' : 'text-zinc-400 hover:text-white'}">
+                  class="py-2.5 rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 transition ${state.adminTab === t.id ? 'bg-[#14151A] text-white shadow-sm' : 'text-[#787D8A] hover:text-[#14151A]'}">
                   <span>${t.icon}</span><span>${t.label}</span>
-                  ${t.badge > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] bg-amber-400 text-zinc-950 font-black">⚠️ ${t.badge}</span>` : ''}
+                  ${t.badge > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] bg-[#F7CF46] text-[#14151A] font-black">⚠️ ${t.badge}</span>` : ''}
                 </button>
               `).join('')}
             </div>
@@ -2176,14 +2915,14 @@
 
           <main class="max-w-5xl mx-auto px-4 pt-4">${content}</main>
 
-          <nav class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#14141B]/95 backdrop-blur-lg border-t border-white/10 px-2 py-2">
-            <div class="grid grid-cols-4 gap-1">
+          <nav class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-lg border-t border-slate-200/80 px-1.5 py-2">
+            <div class="grid grid-cols-5 gap-1">
               ${tabs.map(t => `
                 <button onclick="setAdminTab('${t.id}')"
-                  class="relative flex flex-col items-center justify-center py-1.5 rounded-xl transition ${state.adminTab === t.id ? 'text-rose-400 bg-rose-600/15' : 'text-zinc-400'}">
-                  <span class="text-lg leading-none">${t.icon}</span>
+                  class="relative flex flex-col items-center justify-center py-1.5 rounded-2xl transition ${state.adminTab === t.id ? 'bg-[#14151A] text-white shadow-xs' : 'text-[#787D8A]'}">
+                  <span class="text-base leading-none">${t.icon}</span>
                   <span class="text-[10px] font-bold mt-1">${t.label}</span>
-                  ${t.badge > 0 ? `<span class="absolute top-0.5 right-3 w-4 h-4 rounded-full bg-amber-400 text-zinc-950 text-[9px] font-black flex items-center justify-center">${t.badge}</span>` : ''}
+                  ${t.badge > 0 ? `<span class="absolute top-0.5 right-2 w-4 h-4 rounded-full bg-[#F7CF46] text-[#14151A] text-[9px] font-black flex items-center justify-center">${t.badge}</span>` : ''}
                 </button>
               `).join('')}
             </div>
@@ -2208,29 +2947,29 @@
       return `
         <div class="space-y-4">
           <!-- Today Attendance, Lunch & Breaks -->
-          <section class="bg-[#14141B] border border-rose-600/25 rounded-3xl p-4 space-y-3">
+          <section class="card-soft rounded-3xl p-4 sm:p-5 space-y-3">
             <div class="flex items-center justify-between flex-wrap gap-2">
               <div>
-                <h2 class="text-base font-extrabold text-white">⏱️ Явка, обеды и перерывы сегодня</h2>
-                <p class="text-[11px] text-zinc-400">Норма прихода: 09:40 • Обед: 5 мин/час смены • Перерывы: 15 мин с 11:30 каждые 2 ч</p>
+                <h2 class="text-base font-extrabold text-[#14151A]">⏱️ Явка, обеды и перерывы сегодня</h2>
+                <p class="text-[11px] text-[#787D8A]">Норма прихода: 09:40 • Обед: 5 мин/час смены • Перерывы: 15 мин с 11:30 каждые 2 ч</p>
               </div>
-              <span class="text-xs font-bold px-2.5 py-1 rounded-xl bg-white/5 text-zinc-300">Отметились: ${todayShifts.length} / ${activeConsultants.length}</span>
+              <span class="text-xs font-extrabold px-3 py-1 rounded-full bg-[#E9F7EF] text-[#116944]">Отметились: ${todayShifts.length} / ${activeConsultants.length}</span>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-              ${activeConsultants.length === 0 ? '<div class="text-xs text-zinc-400">Добавьте консультантов во вкладке «Команда»</div>' : activeConsultants.map(emp => {
+              ${activeConsultants.length === 0 ? '<div class="text-xs text-[#787D8A]">Добавьте консультантов во вкладке «Команда»</div>' : activeConsultants.map(emp => {
                 const sh = todayShifts.find(s => s.employee_id === emp.id);
                 if (!sh) {
                   return `
-                    <div class="p-3.5 rounded-2xl bg-[#0A0A0D]/70 border border-white/5 flex items-center justify-between">
+                    <div class="p-3.5 rounded-2xl bg-[#F8F9FB] border border-slate-200/70 flex items-center justify-between">
                       <div class="flex items-center gap-2.5">
                         <span class="text-lg">${emp.avatar || '✨'}</span>
                         <div>
-                          <div class="text-xs font-extrabold text-white">${esc(emp.name)}</div>
-                          <div class="text-[11px] text-zinc-500">Не отметился на смене</div>
+                          <div class="text-xs font-extrabold text-[#14151A]">${esc(emp.name)}</div>
+                          <div class="text-[11px] text-[#787D8A]">Не отметился на смене</div>
                         </div>
                       </div>
-                      <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/5 text-zinc-500">⚪ Нет на смене</span>
+                      <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-white border border-slate-200 text-slate-500">⚪ Нет на смене</span>
                     </div>
                   `;
                 }
@@ -2244,26 +2983,26 @@
                 const hasOverBreak = breaks.some(b => b.overdue) || activeBreakMins > BREAK_MAX_MINUTES;
 
                 const stPill = {
-                  working: '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">🟢 В зале</span>',
-                  lunch: `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${lunchOver ? 'bg-red-500/25 text-red-300' : 'bg-amber-500/20 text-amber-300'}">🍽️ Обед (${activeLunchMins} мин)</span>`,
-                  break: `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${activeBreakMins > BREAK_MAX_MINUTES ? 'bg-red-500/25 text-red-300' : 'bg-indigo-500/20 text-indigo-300'}">☕ Перерыв (${activeBreakMins} мин)</span>`,
-                  finished: `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-700 text-zinc-300">🏁 Ушёл в ${formatTime(sh.check_out_at)}</span>`
+                  working: '<span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#E9F7EF] text-[#116944]">🟢 В зале</span>',
+                  lunch: `<span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full ${lunchOver ? 'bg-[#FDF0F2] text-[#9F1239]' : 'bg-[#FEF8E8] text-[#7D5811]'}">🍽️ Обед (${activeLunchMins} мин)</span>`,
+                  break: `<span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full ${activeBreakMins > BREAK_MAX_MINUTES ? 'bg-[#FDF0F2] text-[#9F1239]' : 'bg-[#EEF3FE] text-[#3730A3]'}">☕ Перерыв (${activeBreakMins} мин)</span>`,
+                  finished: `<span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#F4F5F7] text-slate-600">🏁 Ушёл в ${formatTime(sh.check_out_at)}</span>`
                 }[sh.status] || '';
 
                 return `
-                  <div class="p-3.5 rounded-2xl bg-[#0A0A0D]/90 border ${sh.late_minutes > 0 || lunchOver || hasOverBreak ? 'border-red-500/45' : 'border-white/10'} space-y-1.5">
+                  <div class="p-3.5 rounded-2xl bg-[#F8F9FB] border ${sh.late_minutes > 0 || lunchOver || hasOverBreak ? 'border-rose-300 bg-[#FFF8F8]' : 'border-slate-200/75'} space-y-1.5">
                     <div class="flex items-center justify-between gap-2">
                       <div class="flex items-center gap-2">
                         <span class="text-base">${emp.avatar || '✨'}</span>
-                        <span class="text-xs font-extrabold text-white">${esc(emp.name)}</span>
-                        <span class="text-[10px] text-zinc-400">(${sh.shift_hours} ч)</span>
+                        <span class="text-xs font-extrabold text-[#14151A]">${esc(emp.name)}</span>
+                        <span class="text-[10px] text-[#787D8A]">(${sh.shift_hours} ч)</span>
                       </div>
                       ${stPill}
                     </div>
-                    <div class="text-[11px] flex flex-wrap items-center gap-x-3 gap-y-1 text-zinc-300">
-                      <span>Приход: <strong class="${sh.late_minutes > 0 ? 'text-red-400' : 'text-emerald-400'}">${formatTime(sh.check_in_at)}</strong>${sh.late_minutes > 0 ? ` <span class="text-red-400 font-bold">(+${sh.late_minutes} мин)</span>` : ''}</span>
-                      <span>Обед: <strong class="${lunchOver ? 'text-red-400' : 'text-white'}">${lunchUsed}/${lunchLimit} мин</strong></span>
-                      <span>Перерывы: <strong class="${hasOverBreak ? 'text-red-400' : 'text-white'}">${breaks.length}</strong>${breaks.length ? ` (${breaks.map(b => b.end ? `${b.minutes}м${b.overdue ? '⚠️' : ''}` : 'идёт').join(', ')})` : ''}</span>
+                    <div class="text-[11px] flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-600">
+                      <span>Приход: <strong class="${sh.late_minutes > 0 ? 'text-rose-600' : 'text-emerald-700'}">${formatTime(sh.check_in_at)}</strong>${sh.late_minutes > 0 ? ` <span class="text-rose-600 font-bold">(+${sh.late_minutes} мин)</span>` : ''}</span>
+                      <span>Обед: <strong class="${lunchOver ? 'text-rose-600' : 'text-[#14151A]'}">${lunchUsed}/${lunchLimit} мин</strong></span>
+                      <span>Перерывы: <strong class="${hasOverBreak ? 'text-rose-600' : 'text-[#14151A]'}">${breaks.length}</strong>${breaks.length ? ` (${breaks.map(b => b.end ? `${b.minutes}м${b.overdue ? '⚠️' : ''}` : 'идёт').join(', ')})` : ''}</span>
                     </div>
                   </div>
                 `;
@@ -2271,22 +3010,22 @@
             </div>
           </section>
 
-          <div class="flex flex-wrap items-center justify-between gap-3 bg-[#14141B] border border-white/10 rounded-3xl p-4">
+          <div class="card-soft rounded-3xl p-4 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 class="text-base font-extrabold text-white">Пульс смены и история</h2>
-              <p class="text-xs text-zinc-400">Всего отчётов: ${reports.length} • Выручка: ${formatRub(totalRev)} • Продаж: ${totalSales}</p>
+              <h2 class="text-base font-extrabold text-[#14151A]">Пульс смены и история</h2>
+              <p class="text-xs text-[#787D8A]">Всего отчётов: ${reports.length} • Выручка: ${formatRub(totalRev)} • Продаж: ${totalSales}</p>
             </div>
             <select onchange="setAdminFilterEmp(this.value)"
-              class="px-3.5 py-2 rounded-xl bg-[#0A0A0D] border border-white/10 text-xs font-bold text-white outline-none">
+              class="px-3.5 py-2 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs font-bold text-[#14151A] outline-none">
               <option value="all" ${state.adminFilterEmp === 'all' ? 'selected' : ''}>Все консультанты</option>
               ${consultants.map(c => `<option value="${c.id}" ${state.adminFilterEmp === c.id ? 'selected' : ''}>${esc(c.name)} ${c.archived ? '(архив)' : ''}</option>`).join('')}
             </select>
           </div>
 
-          <div class="bg-[#14141B] border border-white/10 rounded-3xl p-4 overflow-x-auto">
+          <div class="card-soft rounded-3xl p-4 overflow-x-auto">
             <table class="w-full text-left border-collapse min-w-[680px]">
               <thead>
-                <tr class="border-b border-white/10 text-[10px] font-bold text-zinc-400 uppercase">
+                <tr class="border-b border-slate-200 text-[10px] font-bold text-[#787D8A] uppercase">
                   <th class="py-2 pr-3">Консультант</th>
                   <th class="py-2 px-2">Дата / Час</th>
                   <th class="py-2 px-2">Конс.</th>
@@ -2297,20 +3036,20 @@
                   <th class="py-2 pl-2 text-right">Эфф. / КПД500</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-white/5 text-xs">
+              <tbody class="divide-y divide-slate-100 text-xs">
                 ${reports.map(r => `
-                  <tr class="hover:bg-white/5">
-                    <td class="py-2.5 pr-3 font-bold text-white">${esc(r.employee_name)}</td>
-                    <td class="py-2.5 px-2 text-zinc-400">${formatDate(r.created_at).slice(0,5)} ${esc(r.hour_slot)}</td>
-                    <td class="py-2.5 px-2">${r.consults}/${r.norm_consults}</td>
-                    <td class="py-2.5 px-2">${r.flyers}/${r.norm_flyers}</td>
-                    <td class="py-2.5 px-2">${r.cards_issued}/${r.cards_offered} (${r.card_conv}%)</td>
-                    <td class="py-2.5 px-2 font-bold text-rose-400">${r.personal_sales}</td>
-                    <td class="py-2.5 px-2 font-bold text-white">${formatRub(r.personal_revenue)}</td>
+                  <tr class="hover:bg-[#F8F9FB]">
+                    <td class="py-2.5 pr-3 font-extrabold text-[#14151A]">${esc(r.employee_name)}</td>
+                    <td class="py-2.5 px-2 text-[#787D8A]">${formatDate(r.created_at).slice(0,5)} ${esc(r.hour_slot)}</td>
+                    <td class="py-2.5 px-2 text-slate-700">${r.consults}/${r.norm_consults}</td>
+                    <td class="py-2.5 px-2 text-slate-700">${r.flyers}/${r.norm_flyers}</td>
+                    <td class="py-2.5 px-2 text-slate-700">${r.cards_issued}/${r.cards_offered} (${r.card_conv}%)</td>
+                    <td class="py-2.5 px-2 font-bold text-rose-600">${r.personal_sales}</td>
+                    <td class="py-2.5 px-2 font-extrabold text-[#14151A]">${formatRub(r.personal_revenue)}</td>
                     <td class="py-2.5 pl-2 text-right">
-                      <span class="font-bold text-emerald-400">${r.efficiency}%</span>
-                      <span class="text-zinc-600 mx-1">|</span>
-                      <span class="text-zinc-300">${r.kpd_500}%</span>
+                      <span class="font-bold text-emerald-700">${r.efficiency}%</span>
+                      <span class="text-slate-300 mx-1">|</span>
+                      <span class="text-slate-600">${r.kpd_500}%</span>
                     </td>
                   </tr>
                 `).join('')}
@@ -2327,14 +3066,14 @@
       return `
         <div class="space-y-4">
           <!-- Create Consultant -->
-          <form onsubmit="createConsultant(event)" class="bg-[#14141B] border border-rose-600/30 rounded-3xl p-4 sm:p-5">
-            <h2 class="text-sm font-extrabold text-white mb-3">+ Добавить нового консультанта</h2>
+          <form onsubmit="createConsultant(event)" class="card-soft rounded-3xl p-4 sm:p-5">
+            <h2 class="text-sm font-extrabold text-[#14151A] mb-3">+ Добавить нового консультанта</h2>
             <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
               <input id="new-emp-name" required placeholder="Имя консультанта"
-                class="sm:col-span-6 px-3.5 py-2.5 rounded-xl bg-[#0A0A0D] border border-white/10 text-sm text-white outline-none focus:border-rose-500" />
+                class="sm:col-span-6 px-3.5 py-2.5 rounded-xl bg-[#F4F5F7] border border-slate-200 text-sm text-[#14151A] outline-none focus:border-[#14151A]" />
               <input id="new-emp-pin" required maxlength="4" inputmode="numeric" pattern="\\d{4}" placeholder="PIN (4 цифры)"
-                class="sm:col-span-3 px-3.5 py-2.5 rounded-xl bg-[#0A0A0D] border border-white/10 text-sm font-bold text-white tracking-widest outline-none focus:border-rose-500" />
-              <button type="submit" class="sm:col-span-3 py-2.5 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white text-xs font-extrabold transition">
+                class="sm:col-span-3 px-3.5 py-2.5 rounded-xl bg-[#F4F5F7] border border-slate-200 text-sm font-bold text-[#14151A] tracking-widest outline-none focus:border-[#14151A]" />
+              <button type="submit" class="sm:col-span-3 py-2.5 rounded-full bg-[#F7CF46] hover:bg-[#F0C328] text-[#14151A] text-xs font-extrabold transition shadow-xs">
                 Создать
               </button>
             </div>
@@ -2346,27 +3085,27 @@
               const lvl = getLevelInfo(emp.xp);
               const stats = getEmployeeMonthStats(emp);
               return `
-                <div class="bg-[#14141B] border ${emp.archived ? 'border-white/5 opacity-60' : 'border-white/10'} rounded-3xl p-4 space-y-3">
+                <div class="card-soft rounded-3xl p-4 space-y-3 ${emp.archived ? 'opacity-60' : ''}">
                   <div class="flex items-center justify-between">
                     <div class="flex items-center gap-3">
-                      <div class="w-11 h-11 rounded-2xl bg-rose-600/20 border border-rose-500/30 flex items-center justify-center text-xl">${emp.avatar || '✨'}</div>
+                      <div class="w-11 h-11 rounded-2xl bg-[#F4F5F7] border border-slate-200/80 flex items-center justify-center text-xl">${emp.avatar || '✨'}</div>
                       <div>
-                        <div class="text-sm font-extrabold text-white flex items-center gap-2">
+                        <div class="text-sm font-extrabold text-[#14151A] flex items-center gap-2">
                           ${esc(emp.name)}
-                          ${emp.archived ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-zinc-700 text-zinc-300">В архиве</span>' : ''}
+                          ${emp.archived ? '<span class="text-[10px] px-2 py-0.5 rounded-full bg-[#F4F5F7] text-slate-600">В архиве</span>' : ''}
                         </div>
-                        <div class="text-[11px] text-zinc-400">PIN: <strong class="text-rose-400">${esc(emp.pin)}</strong> • Ур.${lvl.level} • Карма ${emp.karma}</div>
+                        <div class="text-[11px] text-[#787D8A]">PIN: <strong class="text-[#14151A]">${esc(emp.pin)}</strong> • Ур.${lvl.level} • Карма ${emp.karma}</div>
                       </div>
                     </div>
                     <div class="text-right">
-                      <div class="text-xs font-extrabold text-emerald-400">${formatRub(stats.monthRevenue)}</div>
-                      <div class="text-[10px] text-zinc-400">за месяц</div>
+                      <div class="text-xs font-extrabold text-emerald-700">${formatRub(stats.monthRevenue)}</div>
+                      <div class="text-[10px] text-[#787D8A]">за месяц</div>
                     </div>
                   </div>
-                  <div class="flex flex-wrap gap-2 pt-2 border-t border-white/5">
-                    <button onclick="openStaffModal('${emp.id}', 'karma')" class="px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-300 text-xs font-bold">± Карма</button>
-                    <button onclick="openStaffModal('${emp.id}', 'pin')" class="px-3 py-1.5 rounded-xl bg-rose-600/15 text-rose-300 text-xs font-bold">🔑 PIN</button>
-                    <button onclick="toggleArchiveEmp('${emp.id}')" class="px-3 py-1.5 rounded-xl bg-white/5 text-zinc-300 text-xs font-bold ml-auto">
+                  <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
+                    <button onclick="openStaffModal('${emp.id}', 'karma')" class="px-3 py-1.5 rounded-xl bg-[#E9F7EF] text-[#116944] text-xs font-bold">± Карма</button>
+                    <button onclick="openStaffModal('${emp.id}', 'pin')" class="px-3 py-1.5 rounded-xl bg-[#FEF8E8] text-[#7D5811] text-xs font-bold">🔑 PIN</button>
+                    <button onclick="toggleArchiveEmp('${emp.id}')" class="px-3 py-1.5 rounded-xl bg-[#F4F5F7] text-slate-600 text-xs font-bold ml-auto">
                       ${emp.archived ? 'Восстановить' : 'В архив'}
                     </button>
                   </div>
@@ -2388,68 +3127,68 @@
 
       return `
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <form onsubmit="assignCleaning(event)" class="lg:col-span-5 bg-[#14141B] border border-white/10 rounded-3xl p-4 sm:p-5 space-y-3.5 h-fit">
+          <form onsubmit="assignCleaning(event)" class="lg:col-span-5 card-soft rounded-3xl p-4 sm:p-5 space-y-3.5 h-fit">
             <div class="flex items-center justify-between gap-2">
-              <h2 class="text-sm font-extrabold text-white">🧹 Назначить зону уборки</h2>
-              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/5 text-zinc-400">Смена 10:00–22:00</span>
+              <h2 class="text-sm font-extrabold text-[#14151A]">🧹 Назначить зону уборки</h2>
+              <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#F4F5F7] text-slate-600">Смена 10:00–22:00</span>
             </div>
 
             ${outsideShift ? `
-              <div class="p-3 rounded-2xl bg-indigo-500/15 border border-indigo-500/35 text-[11px] text-indigo-200 leading-snug">
+              <div class="p-3 rounded-2xl bg-[#EEF3FE] border border-indigo-200 text-[11px] text-[#3730A3] leading-snug">
                 🌙 Сейчас нерабочее время — задача начнёт действовать с открытия смены: <strong>${formatDate(shiftStart).slice(0, 5)} в 10:00</strong>.
               </div>
             ` : ''}
 
-            <select id="adm-cl-emp" class="w-full px-3.5 py-2.5 rounded-xl bg-[#0A0A0D] border border-white/10 text-sm text-white font-semibold">
+            <select id="adm-cl-emp" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F5F7] border border-slate-200 text-sm text-[#14151A] font-semibold">
               ${activeConsultants.map(e => `<option value="${e.id}">${esc(e.name)}</option>`).join('')}
             </select>
 
             <input id="adm-cl-zone" required placeholder="Шкафы № 13–15 (Брелоки и значки)"
-              class="w-full px-3.5 py-2.5 rounded-xl bg-[#0A0A0D] border border-white/10 text-sm text-white outline-none focus:border-rose-500" />
+              class="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F5F7] border border-slate-200 text-sm text-[#14151A] outline-none focus:border-[#14151A]" />
 
             <div>
-              <label class="block text-[11px] font-semibold text-zinc-400 mb-1.5">Дедлайн (любая дата и время)</label>
+              <label class="block text-[11px] font-semibold text-slate-500 mb-1.5">Дедлайн (любая дата и время)</label>
               <input id="adm-cl-deadline" type="datetime-local" required
                 value="${toLocalDatetimeInputValue(defaultDeadline)}"
-                style="color-scheme: dark;"
-                class="w-full px-3.5 py-2.5 rounded-xl bg-[#0A0A0D] border border-white/10 focus:border-rose-500 text-sm font-bold text-white outline-none" />
+                style="color-scheme: light;"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F5F7] border border-slate-200 focus:border-[#14151A] text-sm font-bold text-[#14151A] outline-none" />
               <div class="grid grid-cols-4 gap-1.5 mt-2">
-                <button type="button" onclick="setCleaningPreset(60)" class="py-1.5 rounded-lg bg-white/5 hover:bg-rose-600/20 border border-white/10 text-[11px] font-bold text-zinc-300 hover:text-white transition">+1 ч</button>
-                <button type="button" onclick="setCleaningPreset(120)" class="py-1.5 rounded-lg bg-white/5 hover:bg-rose-600/20 border border-white/10 text-[11px] font-bold text-zinc-300 hover:text-white transition">+2 ч</button>
-                <button type="button" onclick="setCleaningPreset(240)" class="py-1.5 rounded-lg bg-white/5 hover:bg-rose-600/20 border border-white/10 text-[11px] font-bold text-zinc-300 hover:text-white transition">+4 ч</button>
-                <button type="button" onclick="setCleaningPreset('eod')" class="py-1.5 rounded-lg bg-white/5 hover:bg-rose-600/20 border border-white/10 text-[11px] font-bold text-zinc-300 hover:text-white transition">До 22:00</button>
+                <button type="button" onclick="setCleaningPreset(60)" class="py-1.5 rounded-lg bg-[#F4F5F7] hover:bg-[#FEF8E8] border border-slate-200 text-[11px] font-bold text-slate-700 transition">+1 ч</button>
+                <button type="button" onclick="setCleaningPreset(120)" class="py-1.5 rounded-lg bg-[#F4F5F7] hover:bg-[#FEF8E8] border border-slate-200 text-[11px] font-bold text-slate-700 transition">+2 ч</button>
+                <button type="button" onclick="setCleaningPreset(240)" class="py-1.5 rounded-lg bg-[#F4F5F7] hover:bg-[#FEF8E8] border border-slate-200 text-[11px] font-bold text-slate-700 transition">+4 ч</button>
+                <button type="button" onclick="setCleaningPreset('eod')" class="py-1.5 rounded-lg bg-[#F4F5F7] hover:bg-[#FEF8E8] border border-slate-200 text-[11px] font-bold text-slate-700 transition">До 22:00</button>
               </div>
-              <p class="text-[10px] text-zinc-500 mt-1.5">Быстрые кнопки считают время от ${outsideShift ? 'открытия смены (10:00)' : 'текущего момента'}.</p>
+              <p class="text-[10px] text-[#787D8A] mt-1.5">Быстрые кнопки считают время от ${outsideShift ? 'открытия смены (10:00)' : 'текущего момента'}.</p>
             </div>
 
-            <button type="submit" class="w-full py-3 rounded-2xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white text-xs font-extrabold transition">
+            <button type="submit" class="w-full py-3 rounded-full bg-[#F7CF46] hover:bg-[#F0C328] text-[#14151A] text-xs font-extrabold transition shadow-xs">
               Назначить задачу
             </button>
           </form>
 
           <div class="lg:col-span-7 space-y-2.5">
-            ${tasks.length === 0 ? '<div class="bg-[#14141B] border border-white/10 rounded-3xl p-8 text-center text-xs text-zinc-400">Задач по уборке пока нет</div>' : tasks.map(t => {
+            ${tasks.length === 0 ? '<div class="card-soft rounded-3xl p-8 text-center text-xs text-[#787D8A]">Задач по уборке пока нет</div>' : tasks.map(t => {
               const st = getCleaningStatus(t);
               const isOver = st.key === 'overdue';
               const isSched = st.key === 'scheduled';
               const cardCls = isOver
-                ? 'bg-red-950/60 border-2 border-red-500 pulse-overdue'
+                ? 'bg-[#FFF5F5] border-2 border-red-500 pulse-overdue'
                 : isSched
-                  ? 'bg-indigo-950/35 border border-indigo-500/35'
-                  : 'bg-[#14141B] border-white/10';
+                  ? 'bg-[#EEF3FE] border border-indigo-200'
+                  : 'card-soft';
               return `
                 <div class="p-4 rounded-3xl border flex items-center justify-between gap-3 ${cardCls}">
                   <div class="min-w-0">
-                    <div class="text-xs font-extrabold text-rose-400">${esc(t.employee_name)}</div>
-                    <div class="text-sm font-bold text-white flex items-center gap-1.5 ${t.completed ? 'line-through text-zinc-400' : ''}">
+                    <div class="text-xs font-extrabold text-rose-600">${esc(t.employee_name)}</div>
+                    <div class="text-sm font-bold text-[#14151A] flex items-center gap-1.5 ${t.completed ? 'line-through text-slate-400' : ''}">
                       ${isOver ? '<span>⚠️</span>' : isSched ? '<span>🕒</span>' : ''}<span>${esc(t.zone)}</span>
                     </div>
-                    <div class="text-[11px] mt-1 ${isOver ? 'text-amber-300 font-bold' : isSched ? 'text-indigo-300 font-semibold' : 'text-zinc-400'}">${st.label} • ${formatDeadline(t.deadline)}</div>
+                    <div class="text-[11px] mt-1 ${isOver ? 'text-rose-600 font-bold' : isSched ? 'text-[#3730A3] font-semibold' : 'text-[#787D8A]'}">${st.label} • ${formatDeadline(t.deadline)}</div>
                   </div>
                   <div class="flex items-center gap-2 shrink-0">
                     <span class="text-lg">${t.completed ? '✅' : isOver ? '🚨' : isSched ? '🕒' : '⏳'}</span>
                     <button onclick="deleteCleaningConfirm('${t.id}')" title="Удалить задачу"
-                      class="w-7 h-7 rounded-lg bg-white/5 hover:bg-red-600/25 text-zinc-400 hover:text-red-300 text-xs font-bold flex items-center justify-center transition">✕</button>
+                      class="w-7 h-7 rounded-lg bg-[#F4F5F7] hover:bg-rose-100 text-slate-500 hover:text-rose-600 text-xs font-bold flex items-center justify-center transition">✕</button>
                   </div>
                 </div>
               `;
@@ -2465,22 +3204,22 @@
           <!-- Rewards -->
           <section class="space-y-3">
             <div class="flex items-center justify-between">
-              <h2 class="text-base font-extrabold text-white">🎁 Награды (Двойной замок)</h2>
-              <button onclick="openRewardModal()" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white text-xs font-bold">+ Награда</button>
+              <h2 class="text-base font-extrabold text-[#14151A]">🎁 Награды (Двойной замок)</h2>
+              <button onclick="openRewardModal()" class="px-4 py-2 rounded-full bg-[#F7CF46] hover:bg-[#F0C328] text-[#14151A] text-xs font-extrabold shadow-xs">+ Награда</button>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
               ${state.data.rewards.map(r => `
-                <div class="bg-[#14141B] border border-white/10 rounded-3xl p-4 ${r.active === false ? 'opacity-50' : ''}">
+                <div class="card-soft rounded-3xl p-4 ${r.active === false ? 'opacity-50' : ''}">
                   <div class="flex items-center justify-between mb-1.5">
-                    <span class="text-sm font-extrabold text-white">${esc(r.title)}</span>
-                    <button onclick="toggleReward('${r.id}')" class="text-[10px] font-bold px-2.5 py-1 rounded-lg ${r.active !== false ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/10 text-zinc-400'}">
+                    <span class="text-sm font-extrabold text-[#14151A]">${esc(r.title)}</span>
+                    <button onclick="toggleReward('${r.id}')" class="text-[10px] font-bold px-2.5 py-1 rounded-full ${r.active !== false ? 'bg-[#E9F7EF] text-[#116944]' : 'bg-[#F4F5F7] text-slate-500'}">
                       ${r.active !== false ? 'Вкл' : 'Выкл'}
                     </button>
                   </div>
-                  <div class="text-[11px] text-zinc-400 mb-3">
+                  <div class="text-[11px] text-[#787D8A] mb-3">
                     Выручка ≥ ${formatRub(r.min_revenue)} • Карма ≥ ${r.min_karma} • Ур. ≥ ${r.min_level}
                   </div>
-                  <button onclick="openRewardModal('${r.id}')" class="px-3 py-1.5 rounded-xl bg-rose-600/15 text-rose-300 text-xs font-bold">Редактировать</button>
+                  <button onclick="openRewardModal('${r.id}')" class="px-3.5 py-1.5 rounded-xl bg-[#FEF8E8] text-[#7D5811] text-xs font-bold">Редактировать</button>
                 </div>
               `).join('')}
             </div>
@@ -2488,32 +3227,32 @@
 
           <!-- Rules & Quizzes -->
           <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <form onsubmit="addRule(event)" class="lg:col-span-5 bg-[#14141B] border border-white/10 rounded-3xl p-4 space-y-2.5 h-fit">
-              <h3 class="text-sm font-extrabold text-white">📜 Добавить вопрос по правилам</h3>
-              <input id="rl-cat" required placeholder="Категория (напр. Касса)" class="w-full px-3 py-2 rounded-xl bg-[#0A0A0D] border border-white/10 text-xs text-white" />
-              <input id="rl-title" required placeholder="Заголовок правила" class="w-full px-3 py-2 rounded-xl bg-[#0A0A0D] border border-white/10 text-xs text-white" />
-              <textarea id="rl-thesis" required rows="2" placeholder="Короткий тезис..." class="w-full px-3 py-2 rounded-xl bg-[#0A0A0D] border border-white/10 text-xs text-white"></textarea>
-              <input id="rl-q" required placeholder="Вопрос" class="w-full px-3 py-2 rounded-xl bg-[#0A0A0D] border border-white/10 text-xs text-white" />
-              <input id="rl-o1" required placeholder="Вариант 1" class="w-full px-3 py-2 rounded-xl bg-[#0A0A0D] border border-white/10 text-xs text-white" />
-              <input id="rl-o2" required placeholder="Вариант 2" class="w-full px-3 py-2 rounded-xl bg-[#0A0A0D] border border-white/10 text-xs text-white" />
-              <input id="rl-o3" required placeholder="Вариант 3" class="w-full px-3 py-2 rounded-xl bg-[#0A0A0D] border border-white/10 text-xs text-white" />
-              <select id="rl-c" class="w-full px-3 py-2 rounded-xl bg-[#0A0A0D] border border-white/10 text-xs text-white">
+            <form onsubmit="addRule(event)" class="lg:col-span-5 card-soft rounded-3xl p-4 space-y-2.5 h-fit">
+              <h3 class="text-sm font-extrabold text-[#14151A]">📜 Добавить вопрос по правилам</h3>
+              <input id="rl-cat" required placeholder="Категория (напр. Касса)" class="w-full px-3 py-2 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs text-[#14151A]" />
+              <input id="rl-title" required placeholder="Заголовок правила" class="w-full px-3 py-2 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs text-[#14151A]" />
+              <textarea id="rl-thesis" required rows="2" placeholder="Короткий тезис..." class="w-full px-3 py-2 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs text-[#14151A]"></textarea>
+              <input id="rl-q" required placeholder="Вопрос" class="w-full px-3 py-2 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs text-[#14151A]" />
+              <input id="rl-o1" required placeholder="Вариант 1" class="w-full px-3 py-2 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs text-[#14151A]" />
+              <input id="rl-o2" required placeholder="Вариант 2" class="w-full px-3 py-2 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs text-[#14151A]" />
+              <input id="rl-o3" required placeholder="Вариант 3" class="w-full px-3 py-2 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs text-[#14151A]" />
+              <select id="rl-c" class="w-full px-3 py-2 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs text-[#14151A]">
                 <option value="0">Верный: Вариант 1</option>
                 <option value="1">Верный: Вариант 2</option>
                 <option value="2">Верный: Вариант 3</option>
               </select>
-              <button type="submit" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white text-xs font-extrabold">Добавить правило</button>
+              <button type="submit" class="w-full py-2.5 rounded-full bg-[#F7CF46] hover:bg-[#F0C328] text-[#14151A] text-xs font-extrabold shadow-xs">Добавить правило</button>
             </form>
 
             <div class="lg:col-span-7 space-y-2.5">
               ${state.data.rules.map(r => `
-                <div class="bg-[#14141B] border border-white/10 rounded-2xl p-3.5 flex items-start justify-between gap-3">
+                <div class="card-soft rounded-2xl p-3.5 flex items-start justify-between gap-3">
                   <div>
-                    <div class="text-[10px] font-bold text-rose-400">${esc(r.category)}</div>
-                    <div class="text-xs font-extrabold text-white">${esc(r.title)}</div>
-                    <div class="text-[11px] text-zinc-400 mt-1">${esc(r.question)}</div>
+                    <div class="text-[10px] font-bold text-rose-600">${esc(r.category)}</div>
+                    <div class="text-xs font-extrabold text-[#14151A]">${esc(r.title)}</div>
+                    <div class="text-[11px] text-[#787D8A] mt-1">${esc(r.question)}</div>
                   </div>
-                  <button onclick="deleteRuleConfirm('${r.id}')" class="px-2.5 py-1 rounded-lg bg-red-600/15 text-red-400 text-[11px] font-bold shrink-0">Удалить</button>
+                  <button onclick="deleteRuleConfirm('${r.id}')" class="px-2.5 py-1 rounded-lg bg-[#FDF0F2] text-rose-600 text-[11px] font-bold shrink-0">Удалить</button>
                 </div>
               `).join('')}
             </div>
@@ -2522,7 +3261,7 @@
       `;
     }
 
-        // Refresh countdowns & lunch/break timers every 20s
+    // Refresh countdowns & lunch/break timers every 20s (never interrupting active form inputs)
     setInterval(() => {
       const tag = document.activeElement?.tagName;
       if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
