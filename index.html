@@ -142,6 +142,17 @@
     </div>
   </div>
 
+  <!-- Modal: Admin Edit Hourly Report -->
+  <div id="admin-report-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/45 backdrop-blur-sm">
+    <div class="bg-white border border-slate-200 rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto text-[#14151A]">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="admin-report-modal-title" class="text-base font-extrabold text-[#14151A]">Редактировать отчёт</h3>
+        <button onclick="closeAdminReportModal()" class="w-8 h-8 rounded-full bg-[#F4F5F7] hover:bg-slate-200 flex items-center justify-center text-slate-500 font-bold">✕</button>
+      </div>
+      <div id="admin-report-modal-body"></div>
+    </div>
+  </div>
+
   <script>
     // =========================================================================
     // SUPABASE CONFIGURATION
@@ -225,18 +236,20 @@
       dashSortBy: 'revenue',    // 'revenue' | 'efficiency' | 'avg_check' | 'rev_per_hour' | 'sales' | 'karma'
       pendingReport: null,
       activeQuiz: null,
+      editingReportId: null,
+      isSubmittingReport: false,
       reportForm: {
         hour_slot: getCurrentHourSlot(),
-        people: 60,
+        people: 0,
         staff_count: 2,
-        consults: 22,
-        flyers: 30,
-        cards_offered: 8,
-        cards_issued: 3,
-        personal_sales: 6,
-        personal_revenue: 8400,
-        total_checks: 16,
-        checks_500: 11
+        consults: 0,
+        flyers: 0,
+        cards_offered: 0,
+        cards_issued: 0,
+        personal_sales: 0,
+        personal_revenue: 0,
+        total_checks: 0,
+        checks_500: 0
       }
     };
 
@@ -935,31 +948,116 @@
     }
 
     // =========================================================================
-    // CONSULTANT ACTIONS
+    // CONSULTANT ACTIONS (1 REPORT PER HOUR SLOT + EDITING)
     // =========================================================================
+    function createEmptyReportForm(slot = getCurrentHourSlot()) {
+      return {
+        hour_slot: slot,
+        people: 0,
+        staff_count: 2,
+        consults: 0,
+        flyers: 0,
+        cards_offered: 0,
+        cards_issued: 0,
+        personal_sales: 0,
+        personal_revenue: 0,
+        total_checks: 0,
+        checks_500: 0
+      };
+    }
+
+    function findTodayReportForSlot(empId, slot) {
+      const todayKey = getLocalDateKey();
+      return state.data.reports.find(
+        r => r.employee_id === empId && r.hour_slot === slot && getLocalDateKey(r.created_at) === todayKey
+      ) || null;
+    }
+
+    function loadSlotIntoReportForm(empId, slot) {
+      const existing = findTodayReportForSlot(empId, slot);
+      if (existing) {
+        state.editingReportId = existing.id;
+        state.reportForm = {
+          hour_slot: existing.hour_slot,
+          people: Number(existing.people) || 0,
+          staff_count: Number(existing.staff_count) || 2,
+          consults: Number(existing.consults) || 0,
+          flyers: Number(existing.flyers) || 0,
+          cards_offered: Number(existing.cards_offered) || 0,
+          cards_issued: Number(existing.cards_issued) || 0,
+          personal_sales: Number(existing.personal_sales) || 0,
+          personal_revenue: Number(existing.personal_revenue) || 0,
+          total_checks: Number(existing.total_checks) || 0,
+          checks_500: Number(existing.checks_500) || 0
+        };
+      } else {
+        state.editingReportId = null;
+        state.reportForm = createEmptyReportForm(slot);
+      }
+    }
+
+    function editMyReport(reportId) {
+      const rep = state.data.reports.find(r => r.id === reportId);
+      if (!rep) return;
+      state.editingReportId = rep.id;
+      state.reportForm = {
+        hour_slot: rep.hour_slot,
+        people: Number(rep.people) || 0,
+        staff_count: Number(rep.staff_count) || 2,
+        consults: Number(rep.consults) || 0,
+        flyers: Number(rep.flyers) || 0,
+        cards_offered: Number(rep.cards_offered) || 0,
+        cards_issued: Number(rep.cards_issued) || 0,
+        personal_sales: Number(rep.personal_sales) || 0,
+        personal_revenue: Number(rep.personal_revenue) || 0,
+        total_checks: Number(rep.total_checks) || 0,
+        checks_500: Number(rep.checks_500) || 0
+      };
+      state.consultantTab = 'report';
+      renderApp();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
     function setConsultantTab(tab) {
       state.consultantTab = tab;
+      if (tab === 'report' && state.sessionUserId) {
+        loadSlotIntoReportForm(state.sessionUserId, state.reportForm.hour_slot || getCurrentHourSlot());
+      }
       renderApp();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     function updateReportField(field, val) {
-      state.reportForm[field] = field === 'hour_slot' ? val : Number(val);
+      if (field === 'hour_slot') {
+        if (state.sessionUserId) {
+          loadSlotIntoReportForm(state.sessionUserId, val);
+        } else {
+          state.reportForm.hour_slot = val;
+        }
+        renderApp();
+        return;
+      }
+      state.reportForm[field] = Number(val);
       const el = document.getElementById('live-metrics-box');
       if (el) el.innerHTML = renderLiveMetrics(calcMetrics(state.reportForm));
     }
 
     function startReportSubmit(e) {
       e.preventDefault();
+      if (state.isSubmittingReport) return;
       const user = state.data.employees.find(x => x.id === state.sessionUserId);
       if (!user) return;
 
+      // Enforce 1 report per employee per day per hour_slot
+      const existing = (state.editingReportId && state.data.reports.find(r => r.id === state.editingReportId))
+        || findTodayReportForSlot(user.id, state.reportForm.hour_slot);
+
       const m = calcMetrics(state.reportForm);
       state.pendingReport = {
-        id: 'rep_' + Date.now(),
+        id: existing ? existing.id : ('rep_' + Date.now()),
         employee_id: user.id,
         employee_name: user.name,
-        created_at: new Date().toISOString(),
+        created_at: existing ? existing.created_at : new Date().toISOString(),
         hour_slot: state.reportForm.hour_slot,
         people: Number(state.reportForm.people) || 0,
         staff_count: Number(state.reportForm.staff_count) || 2,
@@ -977,10 +1075,13 @@
         card_conv: m.card_conv,
         kpd_total: m.kpd_total,
         kpd_500: m.kpd_500,
-        xp_earned: m.xp_earned
+        xp_earned: m.xp_earned,
+        _isEdit: Boolean(existing),
+        _prevXp: existing ? (Number(existing.xp_earned) || 0) : 0
       };
 
-      if (state.data.rules.length > 0) {
+      // Quiz only runs on initial report creation (edits save directly without duplicate karma farming)
+      if (!existing && state.data.rules.length > 0) {
         const rule = state.data.rules[Math.floor(Math.random() * state.data.rules.length)];
         state.activeQuiz = { rule, answered: false, correct: false };
         openQuizModal();
@@ -1075,20 +1176,46 @@
     }
 
     async function finalizeReport(quizCorrect) {
-      const rep = state.pendingReport;
+      const rawRep = state.pendingReport;
       const user = state.data.employees.find(e => e.id === state.sessionUserId);
-      if (!rep || !user) return;
+      if (!rawRep || !user || state.isSubmittingReport) return;
 
-      await dbUpsert('reports', rep);
-      const karmaGain = 1 + (quizCorrect ? 2 : 0);
-      await dbUpdate('employees', user.id, {
-        xp: (Number(user.xp) || 0) + rep.xp_earned,
-        karma: Math.min(100, (Number(user.karma) || 50) + karmaGain)
-      });
+      state.isSubmittingReport = true;
+      try {
+        const isEdit = Boolean(rawRep._isEdit);
+        const prevXp = Number(rawRep._prevXp) || 0;
+        const cleanRep = { ...rawRep };
+        delete cleanRep._isEdit;
+        delete cleanRep._prevXp;
 
-      showToast(`Отчёт сохранён! +${rep.xp_earned} XP, +${karmaGain} кармы`, 'success');
-      state.consultantTab = 'profile';
-      renderApp();
+        const ok = await dbUpsert('reports', cleanRep);
+        if (!ok) return;
+
+        if (isEdit) {
+          const xpDiff = cleanRep.xp_earned - prevXp;
+          if (xpDiff !== 0) {
+            await dbUpdate('employees', user.id, {
+              xp: Math.max(0, (Number(user.xp) || 0) + xpDiff)
+            });
+          }
+          const diffLabel = xpDiff > 0 ? ` (+${xpDiff} XP)` : xpDiff < 0 ? ` (${xpDiff} XP)` : '';
+          showToast(`Отчёт за ${cleanRep.hour_slot} обновлён${diffLabel}`, 'success');
+        } else {
+          const karmaGain = 1 + (quizCorrect ? 2 : 0);
+          await dbUpdate('employees', user.id, {
+            xp: (Number(user.xp) || 0) + cleanRep.xp_earned,
+            karma: Math.min(100, (Number(user.karma) || 50) + karmaGain)
+          });
+          showToast(`Отчёт сохранён! +${cleanRep.xp_earned} XP, +${karmaGain} кармы`, 'success');
+        }
+
+        state.pendingReport = null;
+        state.editingReportId = null;
+        state.consultantTab = 'profile';
+        renderApp();
+      } finally {
+        state.isSubmittingReport = false;
+      }
     }
 
     async function completeCleaning(taskId) {
@@ -1123,6 +1250,218 @@
 
     function setAdminFilterEmp(val) {
       state.adminFilterEmp = val;
+      renderApp();
+    }
+
+    function getDuplicateReports() {
+      const seen = new Set();
+      const dupes = [];
+      // state.data.reports is sorted newest-first; keep the newest per (employee_id, date, hour_slot)
+      for (const r of state.data.reports) {
+        const key = `${r.employee_id}__${getLocalDateKey(r.created_at)}__${r.hour_slot}`;
+        if (seen.has(key)) {
+          dupes.push(r);
+        } else {
+          seen.add(key);
+        }
+      }
+      return dupes;
+    }
+
+    function deleteDuplicateReportsConfirm() {
+      const dupes = getDuplicateReports();
+      if (dupes.length === 0) return;
+      openConfirm(
+        `Удалить дубли отчётов (${dupes.length} шт.)?`,
+        'Для каждого сотрудника и часа останется только последний отправленный отчёт. Лишний опыт (XP) за дубли будет списан автоматически.',
+        async () => {
+          const xpDeductions = {};
+          for (const r of dupes) {
+            const ok = await dbDelete('reports', r.id);
+            if (ok) {
+              xpDeductions[r.employee_id] = (xpDeductions[r.employee_id] || 0) + (Number(r.xp_earned) || 0);
+            }
+          }
+          for (const [empId, xpLoss] of Object.entries(xpDeductions)) {
+            const emp = state.data.employees.find(e => e.id === empId);
+            if (emp && xpLoss > 0) {
+              await dbUpdate('employees', empId, {
+                xp: Math.max(0, (Number(emp.xp) || 0) - xpLoss)
+              });
+            }
+          }
+          showToast(`Удалено дублей: ${dupes.length}`, 'success');
+          renderApp();
+        }
+      );
+    }
+
+    function deleteReportConfirm(id) {
+      const rep = state.data.reports.find(r => r.id === id);
+      if (!rep) return;
+      openConfirm(
+        'Удалить этот отчёт?',
+        `${rep.employee_name} • ${formatDate(rep.created_at).slice(0, 5)} (${rep.hour_slot}) на сумму ${formatRub(rep.personal_revenue)}. Выручка и начисленный за него опыт будут пересчитаны.`,
+        async () => {
+          const ok = await dbDelete('reports', id);
+          if (!ok) return;
+          const emp = state.data.employees.find(e => e.id === rep.employee_id);
+          if (emp) {
+            await dbUpdate('employees', emp.id, {
+              xp: Math.max(0, (Number(emp.xp) || 0) - (Number(rep.xp_earned) || 0)),
+              karma: Math.max(0, (Number(emp.karma) || 50) - 1)
+            });
+          }
+          showToast('Ошибочный отчёт удалён', 'info');
+          renderApp();
+        }
+      );
+    }
+
+    function readAdminReportModalForm() {
+      return {
+        hour_slot: document.getElementById('adm-rep-slot').value,
+        staff_count: Number(document.getElementById('adm-rep-staff').value) || 1,
+        people: Number(document.getElementById('adm-rep-people').value) || 0,
+        consults: Number(document.getElementById('adm-rep-consults').value) || 0,
+        flyers: Number(document.getElementById('adm-rep-flyers').value) || 0,
+        cards_offered: Number(document.getElementById('adm-rep-cards-off').value) || 0,
+        cards_issued: Number(document.getElementById('adm-rep-cards-iss').value) || 0,
+        personal_sales: Number(document.getElementById('adm-rep-sales').value) || 0,
+        personal_revenue: Number(document.getElementById('adm-rep-rev').value) || 0,
+        total_checks: Number(document.getElementById('adm-rep-checks').value) || 0,
+        checks_500: Number(document.getElementById('adm-rep-checks500').value) || 0
+      };
+    }
+
+    function updateAdminReportPreview() {
+      const box = document.getElementById('adm-rep-preview');
+      if (!box) return;
+      const m = calcMetrics(readAdminReportModalForm());
+      box.innerHTML = `Эффективность: <strong>${m.efficiency}%</strong> • КПД500: <strong>${m.kpd_500}%</strong> • Опыт: <strong>+${m.xp_earned} XP</strong>`;
+    }
+
+    function openAdminEditReportModal(reportId) {
+      const r = state.data.reports.find(x => x.id === reportId);
+      if (!r) return;
+      const m = calcMetrics(r);
+      document.getElementById('admin-report-modal-title').textContent = `Правка отчёта • ${r.employee_name} (${formatDate(r.created_at).slice(0, 5)})`;
+      document.getElementById('admin-report-modal-body').innerHTML = `
+        <form onsubmit="saveAdminReportEdit(event, '${r.id}')" class="space-y-3">
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Час смены</label>
+              <select id="adm-rep-slot" class="w-full px-3 py-2 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs font-bold text-[#14151A]">
+                ${HOUR_SLOTS.map(s => `<option value="${s}" ${r.hour_slot === s ? 'selected' : ''}>${s}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Консультантов на смене</label>
+              <input id="adm-rep-staff" type="number" min="1" max="10" value="${Number(r.staff_count) || 2}" oninput="updateAdminReportPreview()"
+                class="w-full px-3 py-2 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs font-bold text-[#14151A]" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Трафик (люди)</label>
+              <input id="adm-rep-people" type="number" min="0" value="${Number(r.people) || 0}" oninput="updateAdminReportPreview()"
+                class="w-full px-3 py-2 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs font-bold text-[#14151A]" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Консультации</label>
+              <input id="adm-rep-consults" type="number" min="0" value="${Number(r.consults) || 0}" oninput="updateAdminReportPreview()"
+                class="w-full px-3 py-2 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs font-bold text-[#14151A]" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Листовки</label>
+              <input id="adm-rep-flyers" type="number" min="0" value="${Number(r.flyers) || 0}" oninput="updateAdminReportPreview()"
+                class="w-full px-3 py-2 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs font-bold text-[#14151A]" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Предложено карт</label>
+              <input id="adm-rep-cards-off" type="number" min="0" value="${Number(r.cards_offered) || 0}" oninput="updateAdminReportPreview()"
+                class="w-full px-3 py-2 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs font-bold text-[#14151A]" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Оформлено карт</label>
+              <input id="adm-rep-cards-iss" type="number" min="0" value="${Number(r.cards_issued) || 0}" oninput="updateAdminReportPreview()"
+                class="w-full px-3 py-2 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs font-bold text-[#14151A]" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Личные продажи (шт)</label>
+              <input id="adm-rep-sales" type="number" min="0" value="${Number(r.personal_sales) || 0}" oninput="updateAdminReportPreview()"
+                class="w-full px-3 py-2 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs font-bold text-[#14151A]" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Личная выручка (₽)</label>
+              <input id="adm-rep-rev" type="number" min="0" value="${Number(r.personal_revenue) || 0}" oninput="updateAdminReportPreview()"
+                class="w-full px-3 py-2 rounded-xl bg-[#FEF8E8] border border-amber-300 text-xs font-extrabold text-[#14151A]" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Всего чеков</label>
+              <input id="adm-rep-checks" type="number" min="0" value="${Number(r.total_checks) || 0}" oninput="updateAdminReportPreview()"
+                class="w-full px-3 py-2 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs font-bold text-[#14151A]" />
+            </div>
+            <div class="col-span-2">
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">Чеков от 500 ₽</label>
+              <input id="adm-rep-checks500" type="number" min="0" value="${Number(r.checks_500) || 0}" oninput="updateAdminReportPreview()"
+                class="w-full px-3 py-2 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs font-bold text-[#14151A]" />
+            </div>
+          </div>
+
+          <div id="adm-rep-preview" class="p-3 rounded-2xl bg-[#E9F7EF] text-[#116944] text-xs text-center">
+            Эффективность: <strong>${m.efficiency}%</strong> • КПД500: <strong>${m.kpd_500}%</strong> • Опыт: <strong>+${m.xp_earned} XP</strong>
+          </div>
+
+          <div class="flex justify-end gap-2 pt-1">
+            <button type="button" onclick="closeAdminReportModal()" class="px-4 py-2.5 rounded-2xl text-xs font-bold text-slate-600 bg-[#F4F5F7]">Отмена</button>
+            <button type="submit" class="px-5 py-2.5 rounded-2xl text-xs font-extrabold text-[#14151A] bg-[#F7CF46] hover:bg-[#F0C328]">Сохранить изменения</button>
+          </div>
+        </form>
+      `;
+      const modal = document.getElementById('admin-report-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeAdminReportModal() {
+      const modal = document.getElementById('admin-report-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function saveAdminReportEdit(e, reportId) {
+      e.preventDefault();
+      const oldRep = state.data.reports.find(r => r.id === reportId);
+      if (!oldRep) return;
+
+      const f = readAdminReportModalForm();
+      const m = calcMetrics(f);
+      const patch = {
+        ...f,
+        norm_consults: m.norm_consults,
+        norm_flyers: m.norm_flyers,
+        efficiency: m.efficiency,
+        card_conv: m.card_conv,
+        kpd_total: m.kpd_total,
+        kpd_500: m.kpd_500,
+        xp_earned: m.xp_earned
+      };
+
+      const ok = await dbUpdate('reports', reportId, patch);
+      if (!ok) return;
+
+      const xpDiff = m.xp_earned - (Number(oldRep.xp_earned) || 0);
+      const emp = state.data.employees.find(x => x.id === oldRep.employee_id);
+      if (emp && xpDiff !== 0) {
+        await dbUpdate('employees', emp.id, {
+          xp: Math.max(0, (Number(emp.xp) || 0) + xpDiff)
+        });
+      }
+
+      closeAdminReportModal();
+      showToast('Отчёт обновлён и показатели пересчитаны', 'success');
       renderApp();
     }
 
@@ -2298,7 +2637,7 @@
       return `
         <div class="pb-24 md:pb-10">
           <!-- Top Bar -->
-          <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/75">
+          <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/75" style="padding-top: env(safe-area-inset-top, 0px);">
             <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
               <div class="flex items-center gap-2.5">
                 <div class="w-9 h-9 rounded-xl bg-[#14151A] flex items-center justify-center text-xs font-black text-[#F7CF46] shadow-xs">UN</div>
@@ -2330,7 +2669,7 @@
           <main class="max-w-4xl mx-auto px-4 pt-4">${content}</main>
 
           <!-- Mobile Bottom Nav -->
-          <nav class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-lg border-t border-slate-200/80 px-2 py-2">
+          <nav class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-lg border-t border-slate-200/80 px-2 pt-2" style="padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));">
             <div class="grid grid-cols-4 gap-1">
               ${tabs.map(t => `
                 <button onclick="setConsultantTab('${t.id}')"
@@ -2600,30 +2939,44 @@
             </div>
           </section>
 
-          <!-- Personal History (Clean White List with Dividers like Screenshot) -->
+          <!-- Personal History (Clean White List with Dividers + Edit Today's Reports) -->
           <section class="card-soft rounded-3xl p-4 sm:p-5">
-            <h3 class="text-sm font-extrabold text-[#14151A] mb-2">Мои последние отчёты (${stats.reports.length})</h3>
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-sm font-extrabold text-[#14151A]">Мои последние отчёты (${stats.reports.length})</h3>
+              <span class="text-[10px] font-bold text-[#787D8A]">1 отчёт на каждый час</span>
+            </div>
             ${stats.reports.length === 0 ? '<p class="text-xs text-[#787D8A] py-2">Отчётов пока нет. Отправьте первый во вкладке «Отчёт»!</p>' : `
               <div class="divide-y divide-slate-100">
-                ${stats.reports.slice(0, 10).map(r => `
-                  <div class="py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3">
-                    <div class="flex items-center gap-3 min-w-0">
-                      <div class="w-10 h-10 rounded-2xl bg-[#F4F5F7] flex items-center justify-center text-sm font-extrabold text-[#14151A] shrink-0">
-                        ${esc(r.hour_slot.split('–')[0])}
-                      </div>
-                      <div class="min-w-0">
-                        <div class="text-xs font-extrabold text-[#14151A] truncate">${formatDate(r.created_at)} • ${esc(r.hour_slot)}</div>
-                        <div class="text-[11px] text-[#787D8A] mt-0.5 truncate">
-                          Конс: ${r.consults}/${r.norm_consults} • Лист: ${r.flyers}/${r.norm_flyers} • Карты: ${r.cards_issued}/${r.cards_offered}
+                ${stats.reports.slice(0, 10).map(r => {
+                  const isToday = getLocalDateKey(r.created_at) === getLocalDateKey();
+                  return `
+                    <div class="py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-2.5">
+                      <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-10 h-10 rounded-2xl bg-[#F4F5F7] flex items-center justify-center text-xs font-extrabold text-[#14151A] shrink-0">
+                          ${esc(r.hour_slot.split('–')[0])}
+                        </div>
+                        <div class="min-w-0">
+                          <div class="text-xs font-extrabold text-[#14151A] truncate">${formatDate(r.created_at)} • ${esc(r.hour_slot)}</div>
+                          <div class="text-[11px] text-[#787D8A] mt-0.5 truncate">
+                            Конс: ${r.consults}/${r.norm_consults} • Лист: ${r.flyers}/${r.norm_flyers} • Карты: ${r.cards_issued}/${r.cards_offered}
+                          </div>
                         </div>
                       </div>
+                      <div class="flex items-center gap-2 shrink-0">
+                        <div class="text-right">
+                          <div class="text-xs font-extrabold text-[#14151A]">${r.personal_sales} прод. • ${formatRub(r.personal_revenue)}</div>
+                          <div class="text-[11px] font-bold text-emerald-700">Эфф: ${r.efficiency}% | КПД500: ${r.kpd_500}%</div>
+                        </div>
+                        ${isToday ? `
+                          <button onclick="editMyReport('${r.id}')" title="Редактировать отчёт за этот час"
+                            class="w-8 h-8 rounded-xl bg-[#FEF8E8] hover:bg-[#F7CF46] text-[#7D5811] hover:text-[#14151A] text-xs font-bold flex items-center justify-center transition">
+                            ✏️
+                          </button>
+                        ` : ''}
+                      </div>
                     </div>
-                    <div class="text-right shrink-0">
-                      <div class="text-xs font-extrabold text-[#14151A]">${r.personal_sales} прод. • ${formatRub(r.personal_revenue)}</div>
-                      <div class="text-[11px] font-bold text-emerald-700">Эфф: ${r.efficiency}% | КПД500: ${r.kpd_500}%</div>
-                    </div>
-                  </div>
-                `).join('')}
+                  `;
+                }).join('')}
               </div>
             `}
           </section>
@@ -2632,26 +2985,44 @@
     }
 
     function renderConsultantReport() {
+      const user = state.data.employees.find(e => e.id === state.sessionUserId);
       const f = state.reportForm;
+      const existing = user ? (state.editingReportId && state.data.reports.find(r => r.id === state.editingReportId)) || findTodayReportForSlot(user.id, f.hour_slot) : null;
+      const isEditing = Boolean(existing);
       const m = calcMetrics(f);
 
       return `
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
           <form onsubmit="startReportSubmit(event)" class="lg:col-span-7 card-soft rounded-3xl p-4 sm:p-5 space-y-4">
-            <div class="flex items-center justify-between">
+            <div class="flex items-center justify-between gap-2">
               <div>
                 <h2 class="text-base font-extrabold text-[#14151A]">Почасовой отчёт</h2>
-                <p class="text-[11px] text-[#787D8A]">Данные вносятся строго за 1 выбранный час</p>
+                <p class="text-[11px] text-[#787D8A]">Лимит: 1 отчёт за каждый час • данные строго за 1 час</p>
               </div>
-              <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#E9F7EF] text-[#116944]">⚡ Авторасчёт</span>
+              <span class="text-[11px] font-bold px-2.5 py-1 rounded-full ${isEditing ? 'bg-[#FEF8E8] text-[#7D5811]' : 'bg-[#E9F7EF] text-[#116944]'}">
+                ${isEditing ? '✏️ Редактирование' : '⚡ Авторасчёт'}
+              </span>
             </div>
+
+            ${isEditing ? `
+              <div class="p-3.5 rounded-2xl bg-[#FEF8E8] border border-amber-200/90 text-xs text-[#7D5811] flex items-start gap-2.5">
+                <span class="text-base leading-none mt-0.5">✏️</span>
+                <div>
+                  <div class="font-extrabold text-[#14151A]">Отчёт за ${esc(f.hour_slot)} уже отправлен сегодня</div>
+                  <div class="text-[11px] mt-0.5">Повторно создать второй отчёт за этот же час нельзя — вы можете исправить цифры ниже и сохранить изменения.</div>
+                </div>
+              </div>
+            ` : ''}
 
             <div class="grid grid-cols-2 gap-3">
               <div>
                 <label class="block text-[11px] font-bold text-slate-600 mb-1">Час</label>
                 <select onchange="updateReportField('hour_slot', this.value)"
                   class="w-full px-3 py-2.5 rounded-xl bg-[#F4F5F7] border border-slate-200 text-sm font-bold text-[#14151A] outline-none">
-                  ${HOUR_SLOTS.map(s => `<option value="${s}" ${f.hour_slot === s ? 'selected' : ''}>${s}</option>`).join('')}
+                  ${HOUR_SLOTS.map(s => {
+                    const slotDone = user ? Boolean(findTodayReportForSlot(user.id, s)) : false;
+                    return `<option value="${s}" ${f.hour_slot === s ? 'selected' : ''}>${s}${slotDone ? ' ✓' : ''}</option>`;
+                  }).join('')}
                 </select>
               </div>
               <div>
@@ -2676,8 +3047,8 @@
             </div>
 
             <button type="submit"
-              class="w-full py-3.5 rounded-full bg-[#F7CF46] hover:bg-[#F0C328] text-[#14151A] font-extrabold text-sm shadow-[0_6px_18px_rgba(247,207,70,0.35)] transition active:scale-[0.99]">
-              🚀 Отправить отчёт
+              class="w-full py-3.5 rounded-full ${isEditing ? 'bg-[#14151A] hover:bg-[#252830] text-white' : 'bg-[#F7CF46] hover:bg-[#F0C328] text-[#14151A] shadow-[0_6px_18px_rgba(247,207,70,0.35)]'} font-extrabold text-sm transition active:scale-[0.99]">
+              ${isEditing ? `💾 Сохранить изменения за ${esc(f.hour_slot)}` : '🚀 Отправить отчёт'}
             </button>
           </form>
 
@@ -2886,7 +3257,7 @@
 
       return `
         <div class="pb-24 md:pb-10">
-          <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/75">
+          <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/75" style="padding-top: env(safe-area-inset-top, 0px);">
             <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
               <div class="flex items-center gap-2.5">
                 <div class="w-9 h-9 rounded-xl bg-[#14151A] flex items-center justify-center text-sm shadow-xs">👑</div>
@@ -2915,7 +3286,7 @@
 
           <main class="max-w-5xl mx-auto px-4 pt-4">${content}</main>
 
-          <nav class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-lg border-t border-slate-200/80 px-1.5 py-2">
+          <nav class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-lg border-t border-slate-200/80 px-1.5 pt-2" style="padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));">
             <div class="grid grid-cols-5 gap-1">
               ${tabs.map(t => `
                 <button onclick="setAdminTab('${t.id}')"
@@ -3010,6 +3381,23 @@
             </div>
           </section>
 
+          ${(() => {
+            const dupes = getDuplicateReports();
+            if (dupes.length === 0) return '';
+            return `
+              <div class="p-4 rounded-3xl bg-[#FFF5F5] border border-rose-200 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div class="text-xs font-extrabold text-rose-700">⚠️ Обнаружены старые дубли отчётов за один и тот же час: ${dupes.length} шт.</div>
+                  <div class="text-[11px] text-slate-600 mt-0.5">Теперь сотрудники ограничены 1 отчётом в час. Старые дубли можно очистить одной кнопкой.</div>
+                </div>
+                <button onclick="deleteDuplicateReportsConfirm()"
+                  class="px-4 py-2 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold shrink-0 shadow-xs transition">
+                  🧹 Удалить дубли (${dupes.length})
+                </button>
+              </div>
+            `;
+          })()}
+
           <div class="card-soft rounded-3xl p-4 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 class="text-base font-extrabold text-[#14151A]">Пульс смены и история</h2>
@@ -3023,7 +3411,7 @@
           </div>
 
           <div class="card-soft rounded-3xl p-4 overflow-x-auto">
-            <table class="w-full text-left border-collapse min-w-[680px]">
+            <table class="w-full text-left border-collapse min-w-[760px]">
               <thead>
                 <tr class="border-b border-slate-200 text-[10px] font-bold text-[#787D8A] uppercase">
                   <th class="py-2 pr-3">Консультант</th>
@@ -3033,7 +3421,8 @@
                   <th class="py-2 px-2">Карты</th>
                   <th class="py-2 px-2">Продажи</th>
                   <th class="py-2 px-2">Выручка</th>
-                  <th class="py-2 pl-2 text-right">Эфф. / КПД500</th>
+                  <th class="py-2 px-2 text-right">Эфф. / КПД500</th>
+                  <th class="py-2 pl-2 text-right">Правка</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 text-xs">
@@ -3046,10 +3435,20 @@
                     <td class="py-2.5 px-2 text-slate-700">${r.cards_issued}/${r.cards_offered} (${r.card_conv}%)</td>
                     <td class="py-2.5 px-2 font-bold text-rose-600">${r.personal_sales}</td>
                     <td class="py-2.5 px-2 font-extrabold text-[#14151A]">${formatRub(r.personal_revenue)}</td>
-                    <td class="py-2.5 pl-2 text-right">
+                    <td class="py-2.5 px-2 text-right">
                       <span class="font-bold text-emerald-700">${r.efficiency}%</span>
                       <span class="text-slate-300 mx-1">|</span>
                       <span class="text-slate-600">${r.kpd_500}%</span>
+                    </td>
+                    <td class="py-2.5 pl-2 text-right whitespace-nowrap">
+                      <button onclick="openAdminEditReportModal('${r.id}')" title="Изменить отчёт"
+                        class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-[#FEF8E8] hover:bg-[#F7CF46] text-[#7D5811] hover:text-[#14151A] text-xs font-bold transition mr-1">
+                        ✏️
+                      </button>
+                      <button onclick="deleteReportConfirm('${r.id}')" title="Удалить ошибочный отчёт"
+                        class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-[#FDF0F2] hover:bg-rose-600 text-rose-600 hover:text-white text-xs font-bold transition">
+                        🗑️
+                      </button>
                     </td>
                   </tr>
                 `).join('')}
