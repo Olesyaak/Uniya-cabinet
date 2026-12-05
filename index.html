@@ -153,6 +153,8 @@
     </div>
   </div>
 
+  <script src="./activity.js"></script>
+  <script src="./guide.js"></script>
   <script>
     // =========================================================================
     // SUPABASE CONFIGURATION
@@ -217,6 +219,7 @@
         cleaning_tasks: [],
         rewards: [],
         rules: [],
+        guide_progress: [], test_attempts: [],
         shift_logs: []
       },
       sessionUserId: null,
@@ -385,11 +388,11 @@
       renderApp();
     }
 
-    async function checkInShift() {
+    async function checkInShift(attempt) {
       const user = state.data.employees.find(e => e.id === state.sessionUserId);
       if (!user) return;
       if (getTodayShift(user.id)) {
-        showToast('Вы уже отметились на смене сегодня', 'info');
+        Activity.block(attempt,'already');
         return;
       }
 
@@ -433,7 +436,7 @@
         status: 'working'
       };
 
-      const ok = await dbUpsert('shift_logs', record);
+      const ok = await Activity.write(attempt, null, record);
       if (!ok) return;
 
       if (karmaDelta !== 0) {
@@ -451,24 +454,24 @@
       renderApp();
     }
 
-    async function startLunch() {
+    async function startLunch(attempt) {
       const user = state.data.employees.find(e => e.id === state.sessionUserId);
       const shift = user ? getTodayShift(user.id) : null;
-      if (!shift || shift.status !== 'working') return;
+      if (!shift || shift.status !== 'working') return Activity.block(attempt,'status');
 
       const sessions = [...(Array.isArray(shift.lunch_sessions) ? shift.lunch_sessions : [])];
       sessions.push({ start: new Date().toISOString(), end: null, minutes: 0 });
-      const ok = await dbUpdate('shift_logs', shift.id, { status: 'lunch', lunch_sessions: sessions });
+      const ok = await Activity.write(attempt, shift, { status: 'lunch', lunch_sessions: sessions });
       if (ok) {
         showToast('Обед начался. Приятного аппетита!', 'info');
         renderApp();
       }
     }
 
-    async function endLunch() {
+    async function endLunch(attempt) {
       const user = state.data.employees.find(e => e.id === state.sessionUserId);
       const shift = user ? getTodayShift(user.id) : null;
-      if (!shift || shift.status !== 'lunch') return;
+      if (!shift || shift.status !== 'lunch') return Activity.block(attempt,'status');
 
       const now = new Date();
       const sessions = [...(Array.isArray(shift.lunch_sessions) ? shift.lunch_sessions : [])];
@@ -483,7 +486,7 @@
       const limit = Number(shift.lunch_limit_min) || calcLunchLimit(shift.shift_hours);
       const isOver = totalUsed > limit;
 
-      const ok = await dbUpdate('shift_logs', shift.id, { status: 'working', lunch_sessions: sessions });
+      const ok = await Activity.write(attempt, shift, { status: 'working', lunch_sessions: sessions });
       if (!ok) return;
 
       if (isOver) {
@@ -496,30 +499,30 @@
       renderApp();
     }
 
-    async function startBreak() {
+    async function startBreak(attempt) {
       const user = state.data.employees.find(e => e.id === state.sessionUserId);
       const shift = user ? getTodayShift(user.id) : null;
-      if (!shift || shift.status !== 'working') return;
+      if (!shift || shift.status !== 'working') return Activity.block(attempt,'status');
 
       const avail = getBreakAvailability(shift);
       if (!avail.allowed) {
-        showToast(avail.reason, 'warning');
+        Activity.block(attempt,'limit',avail.reason);
         return;
       }
 
       const breaks = [...(Array.isArray(shift.break_sessions) ? shift.break_sessions : [])];
       breaks.push({ start: new Date().toISOString(), end: null, minutes: 0, overdue: false });
-      const ok = await dbUpdate('shift_logs', shift.id, { status: 'break', break_sessions: breaks });
+      const ok = await Activity.write(attempt, shift, { status: 'break', break_sessions: breaks });
       if (ok) {
         showToast('Перерыв начался (максимум 15 минут)', 'info');
         renderApp();
       }
     }
 
-    async function endBreak() {
+    async function endBreak(attempt) {
       const user = state.data.employees.find(e => e.id === state.sessionUserId);
       const shift = user ? getTodayShift(user.id) : null;
-      if (!shift || shift.status !== 'break') return;
+      if (!shift || shift.status !== 'break') return Activity.block(attempt,'status');
 
       const now = new Date();
       const breaks = [...(Array.isArray(shift.break_sessions) ? shift.break_sessions : [])];
@@ -532,7 +535,7 @@
         breaks[activeIdx] = { ...breaks[activeIdx], end: now.toISOString(), minutes: mins, overdue: isOver };
       }
 
-      const ok = await dbUpdate('shift_logs', shift.id, { status: 'working', break_sessions: breaks });
+      const ok = await Activity.write(attempt, shift, { status: 'working', break_sessions: breaks });
       if (!ok) return;
 
       if (isOver) {
@@ -549,14 +552,17 @@
       const user = state.data.employees.find(e => e.id === state.sessionUserId);
       const shift = user ? getTodayShift(user.id) : null;
       if (!shift || shift.status !== 'working') return;
-      openConfirm('Завершить смену?', 'Время ухода зафиксируется в журнале руководителя.', async () => {
-        await dbUpdate('shift_logs', shift.id, {
+      Activity.observe('finish_prompt');
+      openConfirm('Завершить смену?', 'Время ухода зафиксируется в журнале руководителя.', () => Activity.run('finish', async attempt => {
+        if (state.sessionUserId !== user.id) return;
+        const ok = await Activity.write(attempt, shift, {
           status: 'finished',
           check_out_at: new Date().toISOString()
         });
+        if (!ok) return;
         showToast('Смена завершена. Хорошего отдыха!', 'success');
         renderApp();
-      });
+      }), () => Activity.observe('finish_cancel'));
     }
 
     // =========================================================================
@@ -630,6 +636,7 @@
             correct_index: 1
           }
         ],
+        guide_progress: [], test_attempts: [],
         shift_logs: []
       };
     }
@@ -637,33 +644,90 @@
     // =========================================================================
     // DATA LAYER (Supabase + localStorage Fallback)
     // =========================================================================
-    async function loadData() {
-      if (IS_SUPABASE) {
-        try {
-          const [emp, rep, cl, rw, rl, sh] = await Promise.all([
-            sb.from('employees').select('*').order('name'),
-            sb.from('reports').select('*').order('created_at', { ascending: false }),
-            sb.from('cleaning_tasks').select('*').order('deadline', { ascending: true }),
-            sb.from('rewards').select('*').order('min_revenue', { ascending: false }),
-            sb.from('rules').select('*'),
-            sb.from('shift_logs').select('*').order('check_in_at', { ascending: false })
-          ]);
-          if (emp.error) throw emp.error;
-          state.data.employees = emp.data || [];
-          state.data.reports = rep.data || [];
-          state.data.cleaning_tasks = cl.data || [];
-          state.data.rewards = rw.data || [];
-          state.data.rules = rl.data || [];
-          state.data.shift_logs = (!sh.error && sh.data) ? sh.data : [];
-        } catch (err) {
-          console.error('Supabase load error:', err);
-          showToast('Ошибка загрузки Supabase. Проверьте таблицы.', 'error');
+    const sync = { last: 0, error: '', pending: null, revision: 0 };
+    const missingClient = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY && !sb);
+    const tableOrder = {
+      employees: ['name', true], reports: ['created_at', false], shift_logs: ['check_in_at', false],
+      cleaning_tasks: ['deadline', true], rewards: ['min_revenue', false],
+      rules: ['id', true], guide_progress: ['id', true], test_attempts: ['id', true]
+    };
+
+    async function fetchTable(name, signal) {
+      const rows = [], [column, ascending] = tableOrder[name];
+      for (let offset = 0; ; offset += 250) {
+        let query = sb.from(name).select('*').order(column, { ascending });
+        if (column !== 'id') query = query.order('id');
+        const { data, error } = await query.range(offset, offset + 249).abortSignal(signal);
+        if (error || !Array.isArray(data)) throw new Error(name);
+        rows.push(...data);
+        if (data.length < 250) return rows;
+      }
+    }
+
+    function redrawSyncedData() {
+      const user = state.data.employees.find(e => e.id === state.sessionUserId);
+      if (state.sessionUserId && (!user || user.archived)) { logout(); return; }
+      if (!user) { renderApp(); return; }
+      if (user.role === 'admin' && state.adminTab === 'team') {
+        const list = document.querySelector('[data-team-list]');
+        if (list) {
+          const template = document.createElement('template');
+          template.innerHTML = renderAdminTeam();
+          list.replaceChildren(...template.content.querySelector('[data-team-list]').children);
         }
+      } else if ((user.role === 'admin' && ['pulse','dashboard'].includes(state.adminTab)) ||
+                 (user.role === 'consultant' && ['profile','cleaning','rewards'].includes(state.consultantTab))) {
+        if (!document.activeElement?.matches('input, select, textarea')) renderApp();
+      }
+    }
+
+    function paintSyncStatus() {
+      for (const el of document.querySelectorAll('[data-sync]')) el.outerHTML = renderStatusPill();
+    }
+
+    function refreshData() {
+      if (missingClient) { renderApp(); return Promise.resolve(false); }
+      if (!IS_SUPABASE) return Promise.resolve(true);
+      if (sync.pending) return sync.pending;
+      sync.pending = Promise.resolve().then(async () => {
+        // A read started before a successful local write must not replace that write.
+        while (true) {
+          const revision = sync.revision;
+          const controller = new AbortController();
+          const timeout = setTimeout(() => controller.abort(), 25000);
+          try {
+            const tables = Object.keys(tableOrder);
+            const rows = await Promise.all(tables.map(t => fetchTable(t, controller.signal)));
+            if (revision !== sync.revision) continue;
+            tables.forEach((name, i) => { state.data[name] = rows[i]; });
+            sync.last = Date.now();
+            sync.error = '';
+            redrawSyncedData();
+            return true;
+          } catch (error) {
+            controller.abort();
+            sync.error = 'Не удалось обновить';
+            if (!sync.last) renderApp();
+            return false;
+          } finally { clearTimeout(timeout); }
+        }
+      }).finally(() => { sync.pending = null; paintSyncStatus(); });
+      paintSyncStatus();
+      return sync.pending;
+    }
+
+    async function loadData() {
+      if (missingClient || IS_SUPABASE) {
+        renderApp();
+        return refreshData();
       } else {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           try {
             state.data = JSON.parse(raw);
+            for (const key of ['guide_progress', 'test_attempts']) {
+              if (!Array.isArray(state.data[key])) state.data[key] = [];
+            }
             if (!Array.isArray(state.data.shift_logs)) state.data.shift_logs = [];
           } catch {
             state.data = createDemoSeed();
@@ -685,13 +749,15 @@
 
     async function dbUpsert(table, record) {
       if (IS_SUPABASE) {
-        const { error } = await sb.from(table).upsert(record);
-        if (error) {
+        const query = sb.from(table).upsert(record);
+        const { error, data } = await (table === 'reports' ? query.select('id').maybeSingle() : query);
+        if (error || (table === 'reports' && data?.id !== record.id)) {
           console.error(error);
           showToast('Ошибка сохранения в Supabase', 'error');
           return false;
         }
       }
+      sync.revision++;
       const list = state.data[table];
       const idx = list.findIndex(x => x.id === record.id);
       if (idx >= 0) list[idx] = record;
@@ -709,6 +775,7 @@
           return false;
         }
       }
+      sync.revision++;
       const item = state.data[table].find(x => x.id === id);
       if (item) Object.assign(item, patch);
       persistLocal();
@@ -724,6 +791,7 @@
           return false;
         }
       }
+      sync.revision++;
       state.data[table] = state.data[table].filter(x => x.id !== id);
       persistLocal();
       return true;
@@ -770,9 +838,8 @@
       const checks_500 = Math.max(0, Number(f.checks_500) || 0);
 
       const norm_consults = Number(((people * 0.7) / staff).toFixed(1));
-      const norm_flyers = Number((people / staff).toFixed(1));
+      const norm_flyers = 0; // Legacy numeric column. Flyers are tracked by count only.
       const pct_consults = norm_consults > 0 ? Math.round((consults / norm_consults) * 100) : 0;
-      const pct_flyers = norm_flyers > 0 ? Math.round((flyers / norm_flyers) * 100) : 0;
       const efficiency = consults > 0 ? Number(((personal_sales / consults) * 100).toFixed(1)) : 0;
       const card_conv = cards_offered > 0 ? Number(((cards_issued / cards_offered) * 100).toFixed(1)) : 0;
       const kpd_total = people > 0 ? Number(((total_checks / people) * 100).toFixed(1)) : 0;
@@ -781,7 +848,7 @@
       const xp_earned = (personal_sales * 10) + (cards_issued * 15) + Math.floor(personal_revenue / 500) * 5;
 
       return {
-        norm_consults, norm_flyers, pct_consults, pct_flyers,
+        norm_consults, norm_flyers, pct_consults, flyers,
         efficiency, card_conv, kpd_total, kpd_500, xp_earned
       };
     }
@@ -870,7 +937,9 @@
     }
 
     let confirmCallback = null;
-    function openConfirm(title, text, cb) {
+    let cancelCallback = null;
+    function openConfirm(title, text, cb, onCancel = null) {
+      cancelCallback = onCancel;
       document.getElementById('confirm-title').textContent = title;
       document.getElementById('confirm-text').textContent = text;
       confirmCallback = cb;
@@ -879,12 +948,15 @@
       m.classList.add('flex');
     }
     function closeConfirmModal() {
+      if (cancelCallback) cancelCallback();
+      cancelCallback = null;
       const m = document.getElementById('confirm-modal');
       m.classList.add('hidden');
       m.classList.remove('flex');
       confirmCallback = null;
     }
     document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+      cancelCallback = null;
       if (confirmCallback) confirmCallback();
       closeConfirmModal();
     });
@@ -906,7 +978,7 @@
       renderApp();
     }
 
-    function pressPinDigit(d) {
+    async function pressPinDigit(d) {
       if (state.pinBuffer.length >= 4) return;
       state.pinBuffer += String(d);
       state.pinError = false;
@@ -914,12 +986,14 @@
 
       if (state.pinBuffer.length === 4) {
         const user = state.data.employees.find(e => e.id === state.loginTargetId);
-        if (user && String(user.pin) === state.pinBuffer) {
-          state.sessionUserId = user.id;
+        const entered = state.pinBuffer;
+        if (user && !user.archived && String(user.pin) === entered && await Guide.active(user)
+            && state.loginTargetId === user.id && state.pinBuffer === entered) {
+          startPinSession(user);
+          Activity.observe('login');
+          void refreshData();
           state.loginTargetId = null;
           state.pinBuffer = '';
-          state.consultantTab = 'profile';
-          state.adminTab = 'dashboard';
           showToast(`Добро пожаловать, ${user.name}!`, 'success');
           renderApp();
         } else {
@@ -940,10 +1014,62 @@
       renderApp();
     }
 
-    function logout() {
+    const PIN_SESSION_MS = 5 * 60 * 1000;
+    let sessionDeadline = 0;
+    let sessionTimer = null;
+    let lockedProfile = null;
+
+    function startPinSession(user) {
+      clearTimeout(sessionTimer);
+      if (lockedProfile !== user.id) {
+        state.consultantTab = 'profile';
+        state.adminTab = 'dashboard';
+        state.reportForm = createEmptyReportForm();
+        state.editingReportId = null;
+        Guide.reset();
+      }
+      lockedProfile = null;
+      state.sessionUserId = user.id;
+      sessionDeadline = Date.now() + PIN_SESSION_MS;
+      sessionTimer = setTimeout(expirePinSession, PIN_SESSION_MS);
+    }
+
+    function expirePinSession(event) {
+      if (!state.sessionUserId || Date.now() < sessionDeadline) return false;
+      if (event?.cancelable) event.preventDefault();
+      event?.stopImmediatePropagation();
+      logout(true);
+      return true;
+    }
+
+    // Check the absolute deadline before dispatching controls and when a suspended tab resumes.
+    for (const type of ['pointerdown', 'click', 'keydown', 'submit', 'input', 'change']) {
+      window.addEventListener(type, expirePinSession, true);
+    }
+    window.addEventListener('pageshow', expirePinSession, true);
+    window.addEventListener('focus', expirePinSession, true);
+    window.addEventListener('visibilitychange', expirePinSession, true);
+
+    function logout(expired = false) {
+      clearTimeout(sessionTimer);
+      sessionDeadline = 0;
+      lockedProfile = expired ? state.sessionUserId : null;
       state.sessionUserId = null;
-      state.loginTargetId = null;
+      state.loginTargetId = lockedProfile;
       state.pinBuffer = '';
+      state.pinError = false;
+      state.checkinHours = FULL_SHIFT_HOURS;
+      state.checkinIsOpening = true;
+      cancelCallback = null;
+      closeConfirmModal();
+      closeQuizModal();
+      closeStaffModal();
+      closeRewardModal();
+      closeAdminReportModal();
+      document.querySelectorAll('[id$="-modal-body"]').forEach(body => body.replaceChildren());
+      Activity.close();
+      document.getElementById('ug-dialog')?.remove();
+      if (!expired) Guide.reset();
       renderApp();
     }
 
@@ -1018,8 +1144,10 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    function setConsultantTab(tab) {
+    async function setConsultantTab(tab) {
+      if (tab === 'guide' && !await Guide.allowConsultant()) return;
       state.consultantTab = tab;
+      if (tab === 'profile') void refreshData();
       if (tab === 'report' && state.sessionUserId) {
         loadSlotIntoReportForm(state.sessionUserId, state.reportForm.hour_slot || getCurrentHourSlot());
       }
@@ -1054,7 +1182,7 @@
 
       const m = calcMetrics(state.reportForm);
       state.pendingReport = {
-        id: existing ? existing.id : ('rep_' + Date.now()),
+        id: existing ? existing.id : ['rep', user.id, getLocalDateKey(), state.reportForm.hour_slot].join('_'),
         employee_id: user.id,
         employee_name: user.name,
         created_at: existing ? existing.created_at : new Date().toISOString(),
@@ -1171,8 +1299,7 @@
     }
 
     async function completeQuiz(isCorrect) {
-      await finalizeReport(isCorrect);
-      closeQuizModal();
+      if (await finalizeReport(isCorrect)) closeQuizModal();
     }
 
     async function finalizeReport(quizCorrect) {
@@ -1189,7 +1316,18 @@
         delete cleanRep._prevXp;
 
         const ok = await dbUpsert('reports', cleanRep);
-        if (!ok) return;
+        if (!ok) {
+          const parent = document.getElementById('quiz-modal').classList.contains('hidden')
+            ? document.querySelector('form[onsubmit="startReportSubmit(event)"]') : document.getElementById('quiz-modal-body');
+          if (parent && !parent.querySelector('[data-report-error]')) {
+            const note = document.createElement('p');
+            note.dataset.reportError = '';
+            note.setAttribute('role','alert');
+            note.textContent = 'База не подтвердила отчёт. Проверьте связь и повторите сохранение.';
+            parent.prepend(note);
+          }
+          return false;
+        }
 
         if (isEdit) {
           const xpDiff = cleanRep.xp_earned - prevXp;
@@ -1213,6 +1351,7 @@
         state.editingReportId = null;
         state.consultantTab = 'profile';
         renderApp();
+        return true;
       } finally {
         state.isSubmittingReport = false;
       }
@@ -1244,11 +1383,13 @@
     // =========================================================================
     function setAdminTab(tab) {
       state.adminTab = tab;
+      void refreshData();
       renderApp();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     function setAdminFilterEmp(val) {
+      void refreshData();
       state.adminFilterEmp = val;
       renderApp();
     }
@@ -2229,7 +2370,9 @@
       renderApp();
     }
 
-    function openStaffModal(empId, mode) {
+    async function openStaffModal(empId, mode) {
+      const owner = state.sessionUserId;
+      if (!await refreshData() || !owner || state.sessionUserId !== owner || state.adminTab !== 'team') return;
       const emp = state.data.employees.find(e => e.id === empId);
       if (!emp) return;
       const title = document.getElementById('staff-modal-title');
@@ -2492,10 +2635,16 @@
     // RENDERING
     // =========================================================================
     function renderApp() {
+      if (expirePinSession()) return;
       const root = document.getElementById('app-root');
+      if (missingClient || (IS_SUPABASE && !sync.last)) {
+        root.innerHTML = `<main class="max-w-md mx-auto p-5"><h1 class="font-bold">UNIYA · Рабочий кабинет</h1><p class="my-3">${missingClient || sync.error ? 'Рабочие данные недоступны. Проверьте связь и нажмите кнопку для повтора.' : 'Загружаем данные магазина…'}</p>${renderStatusPill()}</main>`;
+        return;
+      }
       const user = state.data.employees.find(e => e.id === state.sessionUserId);
 
-      if (!user) {
+      if (!user || user.archived) {
+        state.sessionUserId = null;
         root.innerHTML = renderLoginScreen();
         return;
       }
@@ -2508,9 +2657,12 @@
     }
 
     function renderStatusPill() {
-      return IS_SUPABASE
-        ? `<span class="inline-flex items-center gap-1.5 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#E9F7EF] text-[#116944]"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Supabase</span>`
-        : `<span class="inline-flex items-center gap-1.5 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#FEF8E8] text-[#7D5811]"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Демо-режим</span>`;
+      if (!IS_SUPABASE && !missingClient) return '<span>Демо · только на этом устройстве</span>';
+      const stamp = sync.last ? new Date(sync.last).toLocaleTimeString('ru-RU', {timeZone:'Asia/Yekaterinburg'}) : '';
+      const status = missingClient ? 'Нет подключения к рабочей базе' : sync.pending ? 'Обновление…' : sync.error || (sync.last ? 'Обновлено' : 'Подключение…');
+      const detail = stamp ? (sync.error || sync.pending ? ' · последние данные ' : ' ') + stamp : '';
+      return `<button type="button" data-sync onclick="${missingClient?'location.reload()':'refreshData()'}" class="px-2 py-1 rounded-xl text-[11px] font-bold ${sync.error || missingClient?'bg-[#FDF0F2] text-[#9F1239]':'bg-[#E9F7EF] text-[#116944]'}" aria-label="Обновить данные">${status}${detail} ↻</button>`;
+
     }
 
     // -------------------------------------------------------------------------
@@ -2536,7 +2688,7 @@
                 ${target.avatar || '✨'}
               </div>
               <h2 class="text-xl font-extrabold text-[#14151A]">${esc(target.name)}</h2>
-              <p class="text-xs text-[#787D8A] mt-1 mb-6">Введите ваш 4-значный PIN-код</p>
+              <p class="text-xs text-[#787D8A] mt-1 mb-6">${lockedProfile === target.id ? 'Прошло 5 минут. Введите PIN ещё раз.' : 'Введите ваш 4-значный PIN-код'}</p>
 
               <!-- 4 PIN Dots -->
               <div class="flex items-center justify-center gap-4 mb-7 ${state.pinError ? 'animate-shake' : ''}">
@@ -2625,11 +2777,13 @@
         { id: 'profile', icon: '👤', label: 'Профиль' },
         { id: 'report', icon: '📊', label: 'Отчёт' },
         { id: 'cleaning', icon: '🧹', label: 'Уборка', badge: overdueCount },
-        { id: 'rewards', icon: '🏆', label: 'Награды' }
+        { id: 'rewards', icon: '🏆', label: 'Награды' },
+        { id: 'guide', icon: '📖', label: 'Гайд' }
       ];
 
       let content = '';
       if (state.consultantTab === 'profile') content = renderConsultantProfile(user);
+      else if (state.consultantTab === 'guide') content = Guide.page(user);
       else if (state.consultantTab === 'report') content = renderConsultantReport();
       else if (state.consultantTab === 'cleaning') content = renderConsultantCleaning(user);
       else if (state.consultantTab === 'rewards') content = renderConsultantRewards(user);
@@ -2652,9 +2806,10 @@
             </div>
           </header>
 
+          ${state.consultantTab === 'profile' ? '<p class="max-w-4xl mx-auto px-4 pt-2 text-xs text-slate-500">Вход и отметки смены, обеда и перерывов видны руководителю в журнале действий.</p>' : ''}
           <!-- Desktop Nav -->
           <div class="hidden md:block max-w-4xl mx-auto px-4 pt-4">
-            <div class="grid grid-cols-4 gap-2 p-1.5 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
+            <div class="grid grid-cols-5 gap-2 p-1.5 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
               ${tabs.map(t => `
                 <button onclick="setConsultantTab('${t.id}')"
                   class="py-2.5 rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 transition ${state.consultantTab === t.id ? 'bg-[#14151A] text-white shadow-sm' : 'text-[#787D8A] hover:text-[#14151A]'}">
@@ -2670,7 +2825,7 @@
 
           <!-- Mobile Bottom Nav -->
           <nav class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-lg border-t border-slate-200/80 px-2 pt-2" style="padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));">
-            <div class="grid grid-cols-4 gap-1">
+            <div class="grid grid-cols-5 gap-1">
               ${tabs.map(t => `
                 <button onclick="setConsultantTab('${t.id}')"
                   class="relative flex flex-col items-center justify-center py-1.5 rounded-2xl transition ${state.consultantTab === t.id ? 'bg-[#14151A] text-white shadow-xs' : 'text-[#787D8A]'}">
@@ -2729,7 +2884,7 @@
               ` : ''}
             </div>
 
-            <button onclick="checkInShift()"
+            <button onclick="Activity.run('checkin', checkInShift)"
               class="w-full py-3.5 rounded-full bg-[#F7CF46] hover:bg-[#F0C328] text-[#14151A] font-extrabold text-sm shadow-[0_6px_18px_rgba(247,207,70,0.35)] transition active:scale-[0.99]">
               📍 Я пришёл на смену
             </button>
@@ -2789,7 +2944,7 @@
                   ${lunchOver ? `<span class="text-rose-600 font-bold"> (превышение на ${Math.abs(lunchLeft)} мин!)</span>` : `(осталось ${lunchLeft} мин)`}
                 </div>
               </div>
-              <button onclick="endLunch()" class="px-5 py-2.5 rounded-full bg-[#F7CF46] hover:bg-[#F0C328] text-[#14151A] font-extrabold text-xs shrink-0 transition active:scale-95 shadow-xs">
+              <button onclick="Activity.run('lunch_end', endLunch)" class="px-5 py-2.5 rounded-full bg-[#F7CF46] hover:bg-[#F0C328] text-[#14151A] font-extrabold text-xs shrink-0 transition active:scale-95 shadow-xs">
                 Вернуться с обеда
               </button>
             </div>
@@ -2801,7 +2956,7 @@
                   ${breakOver ? `<span class="text-rose-600 font-bold">ПРОСРОЧКА на ${breakActiveMins - BREAK_MAX_MINUTES} мин! (-5 кармы)</span>` : `Осталось ${BREAK_MAX_MINUTES - breakActiveMins} мин`}
                 </div>
               </div>
-              <button onclick="endBreak()" class="px-5 py-2.5 rounded-full bg-[#14151A] hover:bg-[#252830] text-white font-extrabold text-xs shrink-0 transition active:scale-95">
+              <button onclick="Activity.run('break_end', endBreak)" class="px-5 py-2.5 rounded-full bg-[#14151A] hover:bg-[#252830] text-white font-extrabold text-xs shrink-0 transition active:scale-95">
                 Вернуться с перерыва
               </button>
             </div>
@@ -2819,7 +2974,7 @@
                   </div>
                   <div class="text-[10px] text-[#7D5811]/85 mt-1.5">${lunchOver ? `Лимит превышен на ${Math.abs(lunchLeft)} мин` : `Осталось ${lunchLeft} мин`}</div>
                 </div>
-                <button onclick="startLunch()" class="w-full py-2.5 rounded-full bg-[#F7CF46] hover:bg-[#F0C328] text-[#14151A] text-xs font-extrabold transition active:scale-95 shadow-xs">
+                <button onclick="Activity.run('lunch_start', startLunch)" class="w-full py-2.5 rounded-full bg-[#F7CF46] hover:bg-[#F0C328] text-[#14151A] text-xs font-extrabold transition active:scale-95 shadow-xs">
                   Уйти на обед
                 </button>
               </div>
@@ -2836,7 +2991,7 @@
                   </div>
                   <div class="text-[10px] text-slate-500 mt-1">После 11:30 • не чаще 1 раза в 2 часа</div>
                 </div>
-                <button onclick="startBreak()" ${breakAvail.allowed ? '' : 'disabled'}
+                <button onclick="Activity.run('break_start', startBreak)" aria-disabled="${!breakAvail.allowed}"
                   class="w-full py-2.5 rounded-full text-xs font-extrabold transition ${breakAvail.allowed ? 'bg-[#14151A] hover:bg-[#252830] text-white active:scale-95' : 'bg-white text-slate-400 cursor-not-allowed border border-slate-200'}">
                   ${breakAvail.allowed ? 'Уйти на перерыв' : 'Пока недоступен'}
                 </button>
@@ -2958,7 +3113,7 @@
                         <div class="min-w-0">
                           <div class="text-xs font-extrabold text-[#14151A] truncate">${formatDate(r.created_at)} • ${esc(r.hour_slot)}</div>
                           <div class="text-[11px] text-[#787D8A] mt-0.5 truncate">
-                            Конс: ${r.consults}/${r.norm_consults} • Лист: ${r.flyers}/${r.norm_flyers} • Карты: ${r.cards_issued}/${r.cards_offered}
+                            Конс: ${r.consults}/${r.norm_consults} • Лист: ${r.flyers} • Карты: ${r.cards_issued}/${r.cards_offered}
                           </div>
                         </div>
                       </div>
@@ -3086,12 +3241,12 @@
             </div>
             <div class="text-base font-black">${m.pct_consults}%</div>
           </div>
-          <div class="p-3.5 rounded-2xl flex items-center justify-between ${badge(m.pct_flyers)}">
+          <div class="p-3.5 rounded-2xl flex items-center justify-between bg-[#EEF3FE]">
             <div>
-              <div class="text-xs font-extrabold">Норма листовок</div>
-              <div class="text-[10px] opacity-80">План: ${m.norm_flyers}</div>
+              <div class="text-xs font-extrabold">Выдано листовок</div>
+              <div class="text-[10px] opacity-80">На выходе гостям без покупки</div>
             </div>
-            <div class="text-base font-black">${m.pct_flyers}%</div>
+            <div class="text-base font-black">${m.flyers}</div>
           </div>
           <div class="grid grid-cols-2 gap-2.5">
             <div class="p-3 rounded-2xl bg-[#FDF0F2]">
@@ -3431,7 +3586,7 @@
                     <td class="py-2.5 pr-3 font-extrabold text-[#14151A]">${esc(r.employee_name)}</td>
                     <td class="py-2.5 px-2 text-[#787D8A]">${formatDate(r.created_at).slice(0,5)} ${esc(r.hour_slot)}</td>
                     <td class="py-2.5 px-2 text-slate-700">${r.consults}/${r.norm_consults}</td>
-                    <td class="py-2.5 px-2 text-slate-700">${r.flyers}/${r.norm_flyers}</td>
+                    <td class="py-2.5 px-2 text-slate-700">${r.flyers}</td>
                     <td class="py-2.5 px-2 text-slate-700">${r.cards_issued}/${r.cards_offered} (${r.card_conv}%)</td>
                     <td class="py-2.5 px-2 font-bold text-rose-600">${r.personal_sales}</td>
                     <td class="py-2.5 px-2 font-extrabold text-[#14151A]">${formatRub(r.personal_revenue)}</td>
@@ -3479,7 +3634,7 @@
           </form>
 
           <!-- Team List -->
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          <div data-team-list class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             ${consultants.map(emp => {
               const lvl = getLevelInfo(emp.xp);
               const stats = getEmployeeMonthStats(emp);
@@ -3501,6 +3656,8 @@
                       <div class="text-[10px] text-[#787D8A]">за месяц</div>
                     </div>
                   </div>
+                  ${Guide.teamRow(emp)}
+                  <button class="ug-choice" data-person="${esc(emp.id)}" onclick="Activity.open(this.dataset.person)">🕒 История действий</button>
                   <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
                     <button onclick="openStaffModal('${emp.id}', 'karma')" class="px-3 py-1.5 rounded-xl bg-[#E9F7EF] text-[#116944] text-xs font-bold">± Карма</button>
                     <button onclick="openStaffModal('${emp.id}', 'pin')" class="px-3 py-1.5 rounded-xl bg-[#FEF8E8] text-[#7D5811] text-xs font-bold">🔑 PIN</button>
@@ -3625,6 +3782,7 @@
           </section>
 
           <!-- Rules & Quizzes -->
+          <button class="ug-btn" onclick="Guide.seed(this)">⚡ Загрузить стартовый набор кейсов UNIYA</button>
           <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
             <form onsubmit="addRule(event)" class="lg:col-span-5 card-soft rounded-3xl p-4 space-y-2.5 h-fit">
               <h3 class="text-sm font-extrabold text-[#14151A]">📜 Добавить вопрос по правилам</h3>
@@ -3664,13 +3822,22 @@
     setInterval(() => {
       const tag = document.activeElement?.tagName;
       if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
-      if (state.sessionUserId && (state.consultantTab === 'cleaning' || state.consultantTab === 'profile' || state.adminTab === 'pulse')) {
+      const user = state.data.employees.find(e => e.id === state.sessionUserId);
+      if (user && (user.role === 'admin' ? state.adminTab === 'pulse' : ['cleaning', 'profile'].includes(state.consultantTab))) {
         renderApp();
       }
     }, 20000);
 
+    function refreshVisible() {
+      if (!document.hidden && !missingClient) void refreshData();
+    }
+    document.addEventListener('visibilitychange', refreshVisible);
+    window.addEventListener('pageshow', refreshVisible);
+    window.addEventListener('online', refreshVisible);
+    setInterval(() => { if (state.sessionUserId) refreshVisible(); }, 60000);
+
     // Boot
-    loadData();
+    loadData().then(Activity.flush);
   </script>
 </body>
 </html>
