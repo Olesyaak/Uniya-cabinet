@@ -52,6 +52,48 @@ const Guide = (() => {
     ['cash','Касса (СБИС), возвраты и брак', () => '<p>Сверь товар, цену и способ оплаты в СБИС. Подтверди оплату, передай сдачу и чек, затем пакет. Порядок кассовых операций и контакты техподдержки — в бумажной памятке у кассы.</p><h3>Купюра 5 000 ₽</h3>'+cash+'<h3>Возвраты</h3>'+returns+'<p>Брак, неликвид и товары с истекающим сроком сфотографируй. Отправь артикул, количество и срок в рабочий Telegram. Отложи повреждённый или просроченный товар отдельно.</p>'],
     ['team','График, быт и красные линии', () => '<p>Обед за 12 часов — 1 час, за 6 часов — 30 минут. Согласуй время с коллегой и отметь уход и возвращение в кабинете. Если нужна подмена, сообщи руководителю и согласуй, кто выходит.</p><p>Выбирай опрятную одежду и обувь на смену. Рукава и аксессуары должны позволять брать мелкие товары и упаковывать их.</p>' + table([['Телефон или наушники мешают слышать гостей','Убери их и вернись в зал. Личные звонки перенеси на перерыв.'],['Уход с позиции без подмены','Предупреди коллегу и восстанови покрытие зала.'],['Расхождение на кассе','Останови операцию и пригласи старшего для сверки.'],['Ошибочные цифры в отчёте','Исправь интервал, сообщи руководителю. Повторные нарушения разбираются с ним лично.']])]
   ];
+  function defaultParts(content) {
+    const el=document.createElement('div');el.innerHTML=content();
+    const widgets=[...el.querySelectorAll('form,details')];
+    widgets.forEach(w=>w.remove());
+    if(widgets.some(w=>w.tagName==='DETAILS'))el.querySelector('h3:last-child')?.remove();
+    for(const cell of el.querySelectorAll('td:first-child'))cell.append(' — ');
+    for(const line of el.querySelectorAll('tr,li,p,h3'))line.append('\n');
+    return {text:el.textContent.trim(),widgets:widgets.map(w=>w.outerHTML).join('')};
+  }
+  function sectionBody(key,content){
+    const override=shopControls().section_text?.[key];
+    if(!override)return content();
+    return `<p style="white-space:pre-line">${esc(override)}</p>${defaultParts(content).widgets}`;
+  }
+  function editor(){
+    return `<details class="card-soft rounded-3xl p-4" ontoggle="if(this.open)Guide.fillEditor(this)"><summary class="font-bold">Изменить текст раздела гайда</summary>
+      <form onsubmit="Guide.saveText(event)" class="space-y-2"><select aria-label="Раздел гайда" onchange="Guide.fillEditor(this.closest('details'))">${sections.map(([key,title])=>`<option value="${key}">${esc(title)}</option>`).join('')}</select>
+      <textarea class="w-full border rounded-xl p-3" rows="8" required aria-label="Текст раздела"></textarea>
+      <p class="text-xs">Редактируется памятка раздела. Формулы калькулятора, экстренные шпаргалки и вопросы меняются отдельно.</p>
+      <button class="ug-btn">Сохранить текст</button> <button type="button" class="ug-choice" onclick="Guide.restoreText(this.form)">Вернуть исходный текст в редактор</button></form></details>`;
+  }
+  function fillEditor(el){
+    const key=el.querySelector('select').value, section=sections.find(s=>s[0]===key);
+    el.querySelector('textarea').value=shopControls().section_text?.[key] ?? defaultParts(section[2]).text;
+  }
+  function restoreText(form){form.querySelector('textarea').value=defaultParts(sections.find(s=>s[0]===form.querySelector('select').value)[2]).text;}
+  async function saveText(event){
+    event.preventDefault();const admin=me();if(admin?.role!=='admin')return;
+    const form=event.target,key=form.querySelector('select').value,text=form.querySelector('textarea').value.trim();
+    const button=form.querySelector('button');if(button.disabled||!text)return;button.disabled=true;
+    try{
+      const original=defaultParts(sections.find(s=>s[0]===key)[2]).text;
+      const value=text===original?'':text;
+      let row={id:'shop',...shopControls(),section_text:{...shopControls().section_text,[key]:value}};
+      if(!value)delete row.section_text[key];
+      if(IS_SUPABASE){
+        const {data,error}=await sb.rpc('uni_guide_text',{p_admin:admin.id,p_pin:String(admin.pin),p_key:key,p_text:value});
+        if(error || !data)throw Error('unconfirmed');row=Array.isArray(data)?data[0]:data;
+      }
+      state.data.training_controls=[row];sync.revision++;persistLocal();showToast('Текст раздела сохранён');
+    }catch{showToast('Не удалось сохранить текст раздела','error');}finally{button.disabled=false;}
+  }
   function dayType(value) {
     const d = new Date(value+'T12:00:00');
     const weekend = [0,6].includes(d.getDay());
@@ -154,16 +196,6 @@ const Guide = (() => {
   document.addEventListener('visibilitychange',checkOpenGuide);
   window.addEventListener('storage', e=>{if (e.key===STORAGE_KEY) checkOpenGuide();});
 
-  async function readRows(name) {
-    const rows = [];
-    for (let start=0;;start+=rowsPerPage) {
-      const {data,error} = await sb.from(name).select('*').order('id').range(start,start+rowsPerPage-1);
-      if (error) throw error;
-      rows.push(...data);
-      if (data.length<rowsPerPage) return rows;
-    }
-  }
-  const rowsPerPage = 250;
   function studied(id) {
     return new Set(state.data.guide_progress.filter(r=>r.employee_id===id && sections.some(([key])=>key===r.section_id)).map(r=>r.section_id));
   }
@@ -193,21 +225,42 @@ const Guide = (() => {
     modal('Аттестация · '+(state.data.employees.find(e=>e.id===id)?.name||''),rows.map((a,i)=>`<details ${i===0?'open':''}><summary>${formatDate(a.created_at)} · ${formatTime(a.created_at)} · ${a.score_percent}% · ${a.passed?'Сдано':'Нужно повторить'}</summary><p>Верно ${a.correct_count} из ${a.total_count}</p>${mistakes(a)}</details>`).join('') || '<p>Попыток пока нет.</p>');
   }
   function urgent() {
-    if (me()?.role==='consultant') modal('🚨 Срочно','<h3>Купюра 5 000 ₽</h3>'+cash+'<h3>Возвраты</h3>'+returns+'<h3>Завис СБИС</h3>'+outage);
+    if (me()?.role==='consultant' && trainingOn(me(),'rules_enabled')) modal('🚨 Срочно','<h3>Купюра 5 000 ₽</h3>'+cash+'<h3>Возвраты</h3>'+returns+'<h3>Завис СБИС</h3>'+outage);
+  }
+  function signature(user) {
+    return JSON.stringify([trainingOn(user,'rules_enabled'),trainingOn(user,'exam_enabled'),assignedRules(user),shopControls().section_text]);
+  }
+  let renderedSignature='';
+  function syncAccess(user) {
+    if(user.role!=='consultant') return;
+    const allowed=assignedRules(user);
+    if(quiz && !quiz.saved && (!trainingOn(user,'exam_enabled') || quiz.questions.some(q=>!allowed.some(r=>r.id===q.id))))quiz=null;
+    if(state.activeQuiz && (!trainingOn(user,'rules_enabled') || !allowed.some(r=>r.id===state.activeQuiz.rule.id))){
+      state.activeQuiz=null;
+      document.getElementById('quiz-modal-body').innerHTML='<p>Правило отключено руководителем.</p><button class="ug-btn" onclick="completeQuiz(false)">Сохранить отчёт</button>';
+    }
+    if(state.consultantTab==='guide' && renderedSignature!==signature(user)){
+      document.getElementById('ug-dialog')?.remove();renderApp();
+    }
   }
   function page(user) {
+    renderedSignature=signature(user);
+    const rulesOn=trainingOn(user,'rules_enabled');
+    const examOn=trainingOn(user,'exam_enabled');
+    const rules=assignedRules(user);
     const done = studied(user.id);
     const pass = attempts(user.id).find(a=>a.passed);
-    return `<div class="ug"><section class="ug-card card-soft"><div class="ug-head"><h2>Гайд сотрудника</h2><button class="ug-btn" onclick="Guide.urgent()">🚨 Срочно</button></div>
-      <p>Изучено ${done.size} из 6 разделов</p><progress value="${done.size}" max="6" aria-label="Изучено разделов"></progress><p>Аттестация: ${pass?`Пройдена (${pass.score_percent}%)`:'Не пройдена'}</p>
-      </section><section id="ug-test" class="ug-card card-soft">${examPanel()}</section>
-      ${sections.map(([key,title,content],i)=>`<details class="ug-card card-soft" ontoggle="Guide.expand(this)" data-section="${key}"><summary>${i+1}. ${title} ${done.has(key)?'<small class="ug-read">✓ Изучено</small>':''}</summary>${content()}<button class="ug-btn ${done.has(key)?'ug-read':''}" ${done.has(key)?'disabled':''} onclick="Guide.mark(this,'${key}')">${done.has(key)?'✓ Изучено':'✓ Понятно'}</button></details>`).join('')}</div>`;
+    return `<div class="ug"><section class="ug-card card-soft"><div class="ug-head"><h2>Гайд сотрудника</h2>${rulesOn?'<button class="ug-btn" onclick="Guide.urgent()">🚨 Срочно</button>':''}</div>
+      ${rulesOn?`<p>Изучено ${done.size} из 6 разделов</p><progress value="${done.size}" max="6" aria-label="Изучено разделов"></progress>`:'<p>Правила отключены руководителем.</p>'}<p>Аттестация: ${!examOn?'отключена руководителем':pass?`Пройдена (${pass.score_percent}%)`:'Не пройдена'}</p>
+      </section>${examOn?`<section id="ug-test" class="ug-card card-soft">${examPanel()}</section>`:''}
+      ${rulesOn && rules.length?`<details class="ug-card card-soft"><summary>Правила магазина</summary>${rules.map(r=>`<h3>${esc(r.category)} · ${esc(r.title)}</h3><p>${esc(r.thesis)}</p>`).join('')}</details>`:''}
+      ${(rulesOn?sections:[]).map(([key,title,content],i)=>`<details class="ug-card card-soft" ontoggle="Guide.expand(this)" data-section="${key}"><summary>${i+1}. ${title} ${done.has(key)?'<small class="ug-read">✓ Изучено</small>':''}</summary>${sectionBody(key,content)}<button class="ug-btn ${done.has(key)?'ug-read':''}" ${done.has(key)?'disabled':''} onclick="Guide.mark(this,'${key}')">${done.has(key)?'✓ Изучено':'✓ Понятно'}</button></details>`).join('')}</div>`;
   }
   function expand(el) { if (el.open && el.querySelector('form')) updatePay(el.querySelector('form')); }
   async function mark(button,key) {
     button.disabled=true;
     try {
-      if (!await allowConsultant()) return;
+      if (!await allowConsultant() || !trainingOn(me(),'rules_enabled')) return;
       const employee_id = me().id;
       if (await dbUpsert('guide_progress',{id:employee_id+'_'+key,employee_id,section_id:key,completed_at:new Date().toISOString()})) renderApp();
     } catch { showToast('Не удалось сохранить отметку', 'error'); }
@@ -244,9 +297,8 @@ const Guide = (() => {
     try {
       if (!await allowConsultant()) return;
       const owner=me().id;
-      let rules=state.data.rules;
-      if (IS_SUPABASE) rules=await readRows('rules');
-      if (me()?.id!==owner) return;
+      if (!await refreshData() || me()?.id!==owner || !trainingOn(me(),'exam_enabled')) return;
+      const rules=assignedRules(me());
       const pool=rules.filter(r=>r.question && Array.isArray(r.options) && r.options.length>=2 && Number.isInteger(r.correct_index) && r.correct_index>=0 && r.correct_index<r.options.length);
       if (!pool.length) { showToast('Пока нет вопросов. Попроси руководителя добавить кейсы.','info'); return; }
       for(let i=pool.length-1;i>0;i--) { const j=Math.floor(Math.random()*(i+1)); [pool[i],pool[j]]=[pool[j],pool[i]]; }
@@ -257,7 +309,7 @@ const Guide = (() => {
   }
   function answer(event,index) {
     event.preventDefault();
-    if (!quiz || quiz.owner!==me()?.id || quiz.result || index!==quiz.answers.length) return;
+    if (!trainingOn(me(),'exam_enabled') || !quiz || quiz.owner!==me()?.id || quiz.result || index!==quiz.answers.length) return;
     const picked=event.target.elements.choice.value;
     if (picked==='') return;
     quiz.answers.push(Number(picked));
@@ -276,9 +328,9 @@ const Guide = (() => {
     if (!current?.result || current.saved || current.saving || current.owner!==me()?.id) return;
     current.saving=true;
     drawExam();
-    try { if (await allowConsultant() && current===quiz) current.saved=await dbUpsert('test_attempts',current.result); }
+    try { if (await allowConsultant() && await refreshData() && trainingOn(me(),'exam_enabled') && current===quiz) current.saved=await dbUpsert('test_attempts',current.result); }
     catch { showToast('Попытка пока не сохранена', 'error'); }
     finally { current.saving=false; if (current===quiz) { if(current.saved) renderApp(); else drawExam(); } }
   }
-  return {active,allowConsultant,reset,teamRow,history,urgent,page,expand,mark,updatePay,seed,start,answer,save};
+  return {editor,fillEditor,restoreText,saveText,syncAccess,active,allowConsultant,reset,teamRow,history,urgent,page,expand,mark,updatePay,seed,start,answer,save};
 })();

@@ -153,8 +153,9 @@
     </div>
   </div>
 
+  <script src="./consultations.js"></script>
   <script src="./activity.js"></script>
-  <script src="./guide.js"></script>
+  <script src="./guide.js?v=consultations-1"></script>
   <script>
     // =========================================================================
     // SUPABASE CONFIGURATION
@@ -219,7 +220,7 @@
         cleaning_tasks: [],
         rewards: [],
         rules: [],
-        guide_progress: [], test_attempts: [],
+        guide_progress: [], test_attempts: [], consultations: [], training_controls: [],
         shift_logs: []
       },
       sessionUserId: null,
@@ -636,7 +637,7 @@
             correct_index: 1
           }
         ],
-        guide_progress: [], test_attempts: [],
+        guide_progress: [], test_attempts: [], consultations: [], training_controls: [],
         shift_logs: []
       };
     }
@@ -649,7 +650,7 @@
     const tableOrder = {
       employees: ['name', true], reports: ['created_at', false], shift_logs: ['check_in_at', false],
       cleaning_tasks: ['deadline', true], rewards: ['min_revenue', false],
-      rules: ['id', true], guide_progress: ['id', true], test_attempts: ['id', true]
+      training_controls: ['id', true], rules: ['id', true], guide_progress: ['id', true], test_attempts: ['id', true]
     };
 
     async function fetchTable(name, signal) {
@@ -668,6 +669,7 @@
       const user = state.data.employees.find(e => e.id === state.sessionUserId);
       if (state.sessionUserId && (!user || user.archived)) { logout(); return; }
       if (!user) { renderApp(); return; }
+      Guide.syncAccess(user);
       if (user.role === 'admin' && state.adminTab === 'team') {
         const list = document.querySelector('[data-team-list]');
         if (list) {
@@ -697,8 +699,13 @@
           const timeout = setTimeout(() => controller.abort(), 25000);
           try {
             const tables = Object.keys(tableOrder);
-            const rows = await Promise.all(tables.map(t => fetchTable(t, controller.signal)));
-            if (revision !== sync.revision) continue;
+            const token=Consult.context();
+            const [rows,consultations] = await Promise.all([
+              Promise.all(tables.map(t => fetchTable(t, controller.signal))),
+              Consult.read(currentEmployee(),Consult.date(),controller.signal)
+            ]);
+            if (revision !== sync.revision || token!==Consult.context()) continue;
+            Consult.apply(consultations,token);
             tables.forEach((name, i) => { state.data[name] = rows[i]; });
             sync.last = Date.now();
             sync.error = '';
@@ -725,7 +732,7 @@
         if (raw) {
           try {
             state.data = JSON.parse(raw);
-            for (const key of ['guide_progress', 'test_attempts']) {
+            for (const key of ['guide_progress', 'test_attempts', 'consultations', 'training_controls']) {
               if (!Array.isArray(state.data[key])) state.data[key] = [];
             }
             if (!Array.isArray(state.data.shift_logs)) state.data.shift_logs = [];
@@ -768,8 +775,10 @@
 
     async function dbUpdate(table, id, patch) {
       if (IS_SUPABASE) {
-        const { error } = await sb.from(table).update(patch).eq('id', id);
-        if (error) {
+        const query=sb.from(table).update(patch).eq('id',id);
+        const verify=table==='rules' || 'exam_enabled' in patch || 'rules_enabled' in patch;
+        const {error,data}=await (verify?query.select('id').maybeSingle():query);
+        if (error || (verify && data?.id!==id)) {
           console.error(error);
           showToast('Ошибка обновления в Supabase', 'error');
           return false;
@@ -1052,6 +1061,8 @@
 
     function logout(expired = false) {
       clearTimeout(sessionTimer);
+      Consult.reset();
+      if(IS_SUPABASE) state.data.consultations=[];
       sessionDeadline = 0;
       lockedProfile = expired ? state.sessionUserId : null;
       state.sessionUserId = null;
@@ -1119,6 +1130,8 @@
       } else {
         state.editingReportId = null;
         state.reportForm = createEmptyReportForm(slot);
+        const totals=Consult.hourTotals(empId,slot);
+        if(totals) Object.assign(state.reportForm,{consults:totals.total,personal_sales:totals.sales,personal_revenue:totals.amount});
       }
     }
 
@@ -1209,8 +1222,9 @@
       };
 
       // Quiz only runs on initial report creation (edits save directly without duplicate karma farming)
-      if (!existing && state.data.rules.length > 0) {
-        const rule = state.data.rules[Math.floor(Math.random() * state.data.rules.length)];
+      const eligible = trainingOn(user,'rules_enabled') ? assignedRules(user) : [];
+      if (!existing && eligible.length) {
+        const rule = eligible[Math.floor(Math.random() * eligible.length)];
         state.activeQuiz = { rule, answered: false, correct: false };
         openQuizModal();
       } else {
@@ -2603,29 +2617,102 @@
       renderApp();
     }
 
+    const currentEmployee = () => state.data.employees.find(e => e.id === state.sessionUserId && !e.archived);
+    const shopControls = () => state.data.training_controls?.[0] || {};
+    function trainingOn(emp,field) {
+      return Boolean(emp && emp[field] !== false && shopControls()[field] !== false);
+    }
+    function assignedRules(emp) {
+      return emp ? state.data.rules.filter(r=>r.enabled!==false && !(r.excluded_employees||[]).includes(emp.id)) : [];
+    }
+    function trainingButtons(emp=null) {
+      const row=emp||shopControls();
+      return ['rules_enabled','exam_enabled'].map(field=>{
+        const on=row[field]!==false;
+        const title=field==='rules_enabled'?'Правила':'Аттестация';
+        return `<button type="button" aria-pressed="${on}" class="px-3 py-2 rounded-xl text-xs font-bold ${on?'bg-[#E9F7EF]':'bg-slate-100'}" data-person-id="${esc(emp?.id||'')}" onclick="switchTraining(this,'${field}',${!on})">${title} · ${on?'вкл':'выкл'}</button>`;
+      }).join(' ');
+    }
+    async function switchTraining(button,field,value) {
+      const admin=currentEmployee();if(admin?.role!=='admin')return;
+      button.disabled=true;
+      try {
+        const id=button.dataset.personId;
+        if(id){
+          if(!await dbUpdate('employees',id,{[field]:value}))return;
+        }else{
+          let row={id:'shop',...shopControls(),[field]:value};
+          if(IS_SUPABASE){
+            const {data,error}=await sb.rpc('uni_training_switch',{p_admin:admin.id,p_pin:String(admin.pin),p_field:field,p_value:value});
+            if(error)throw error;
+            row=Array.isArray(data)?data[0]:data;
+            if(!row || row[field]!==value)throw Error('Unconfirmed');
+          }
+          state.data.training_controls=[row];sync.revision++;persistLocal();
+        }
+        renderApp();
+      }catch{showToast('Настройка не подтверждена базой. Обновите данные.','error');}
+      finally{button.disabled=false;}
+    }
+    function ruleAudience(rule) {
+      const excluded=rule?.excluded_employees||[];
+      return state.data.employees.filter(e=>e.role==='consultant'&&!e.archived).map(e=>
+        `<label class="block"><input type="checkbox" name="recipient" value="${esc(e.id)}" ${excluded.includes(e.id)?'':'checked'}> ${esc(e.name)}</label>`).join('');
+    }
+    function ruleAnswers(options=['','',''],correct=0) {
+      return options.map((option,i)=>`<label class="flex gap-2 items-center"><input type="radio" name="correctAnswer" value="${i}" aria-label="Верный ответ ${i+1}" ${i===Number(correct)?'checked':''}><input name="answer" value="${esc(option)}" aria-label="Ответ ${i+1}" required placeholder="Вариант ${i+1}" class="w-full px-3 py-2 rounded-xl bg-[#F4F5F7] text-xs"></label>`).join('');
+    }
+    function editRule(id) {
+      if(currentEmployee()?.role!=='admin')return;
+      const r=state.data.rules.find(x=>x.id===id);
+      const f=document.getElementById('rule-form');
+      f.reset();f.dataset.id=r?.id||'';
+      f.querySelector('h3').textContent=r?'Редактировать правило':'Добавить вопрос по правилам';
+      for(const [key,field] of [['cat','category'],['title','title'],['thesis','thesis'],['q','question']]){
+        document.getElementById('rl-'+key).value=r?.[field]||'';
+      }
+      f.querySelector('[data-answers]').innerHTML=ruleAnswers(r?.options,r?.correct_index);
+      f.querySelector('[data-recipients]').innerHTML=ruleAudience(r);
+      f.querySelector('[type=submit]').textContent=r?'Сохранить изменения':'Добавить правило';
+      f.querySelector('[data-cancel]').hidden=!r;
+      f.scrollIntoView({block:'center'});document.getElementById('rl-title').focus();
+    }
+    async function toggleRule(button) {
+      if(currentEmployee()?.role!=='admin')return;
+      const r=state.data.rules.find(x=>x.id===button.dataset.id);if(!r)return;
+      button.disabled=true;
+      try { if(await dbUpdate('rules',r.id,{enabled:r.enabled===false}))renderApp(); }
+      finally {button.disabled=false;}
+    }
     async function addRule(e) {
       e.preventDefault();
-      await dbUpsert('rules', {
-        id: 'rl_' + Date.now(),
-        category: document.getElementById('rl-cat').value.trim() || 'Стандарты',
-        title: document.getElementById('rl-title').value.trim(),
-        thesis: document.getElementById('rl-thesis').value.trim(),
-        question: document.getElementById('rl-q').value.trim(),
-        options: [
-          document.getElementById('rl-o1').value.trim(),
-          document.getElementById('rl-o2').value.trim(),
-          document.getElementById('rl-o3').value.trim()
-        ],
-        correct_index: Number(document.getElementById('rl-c').value) || 0
-      });
-      e.target.reset();
-      showToast('Правило добавлено в тесты!', 'success');
-      renderApp();
+      if(currentEmployee()?.role!=='admin')return;
+      const form=e.target, button=form.querySelector('[type=submit]');
+      if(button.disabled)return;
+      const options=Array.from(form.querySelectorAll('[name=answer]'),x=>x.value.trim());
+      const payload={
+        category:document.getElementById('rl-cat').value.trim(),
+        title:document.getElementById('rl-title').value.trim(),
+        thesis:document.getElementById('rl-thesis').value.trim(),
+        question:document.getElementById('rl-q').value.trim(),
+        options,correct_index:Number(form.elements.correctAnswer.value)
+      };
+      if(!form.querySelector('[name=correctAnswer]:checked') || options.some(s=>!s)||!payload.question||!payload.thesis||!payload.title||!payload.category){showToast('Заполните текст правила и все ответы.','warning');return;}
+      const old=state.data.rules.find(r=>r.id===form.dataset.id);
+      const recipients=[...form.querySelectorAll('[name=recipient]')];
+      const displayed=new Set(recipients.map(el=>el.value));
+      payload.excluded_employees=[...(old?.excluded_employees||[]).filter(id=>!displayed.has(id)),...recipients.filter(el=>!el.checked).map(el=>el.value)];
+      button.disabled=true;
+      try{
+        const ok=form.dataset.id?await dbUpdate('rules',form.dataset.id,payload):await dbUpsert('rules',{id:'rl_'+crypto.randomUUID(),...payload,enabled:true});
+        if(ok){showToast('Правило сохранено');renderApp();}
+      }finally{button.disabled=false;}
     }
 
     function deleteRuleConfirm(id) {
+      if(currentEmployee()?.role!=='admin')return;
       openConfirm('Удалить правило?', 'Вопрос перестанет появляться перед отправкой отчёта.', async () => {
-        await dbDelete('rules', id);
+        if(!await dbDelete('rules', id)) return;
         showToast('Правило удалено', 'info');
         renderApp();
       });
@@ -3015,6 +3102,7 @@
 
       return `
         <div class="space-y-4">
+          ${Consult.card(user)}
           ${renderConsultantShiftCard(user)}
 
           <!-- Rank, XP & Plan Card (Inspired by Reference Bottom Card) -->
@@ -3219,7 +3307,7 @@
       return `
         <div>
           <label class="block text-[11px] font-bold text-slate-600 mb-1 truncate">${label}</label>
-          <input type="number" min="0" value="${val}" oninput="updateReportField('${field}', this.value)"
+          <input type="number" min="0" step="${field==='personal_revenue'?'0.01':'1'}" value="${val}" oninput="updateReportField('${field}', this.value)"
             class="w-full px-3 py-2.5 rounded-xl bg-[#F4F5F7] border border-slate-200 focus:border-[#14151A] focus:bg-white text-sm font-bold text-[#14151A] outline-none transition" />
         </div>
       `;
@@ -3633,6 +3721,7 @@
             </div>
           </form>
 
+          ${Consult.picker()}
           <!-- Team List -->
           <div data-team-list class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             ${consultants.map(emp => {
@@ -3656,6 +3745,8 @@
                       <div class="text-[10px] text-[#787D8A]">за месяц</div>
                     </div>
                   </div>
+                  <section class="p-3 rounded-xl bg-[#EEF3FE] text-xs"><strong>Консультации · ${esc(Consult.date())}</strong>${Consult.totals(emp.id)}</section>
+                  <div class="flex flex-wrap gap-1">${trainingButtons(emp)}</div>
                   ${Guide.teamRow(emp)}
                   <button class="ug-choice" data-person="${esc(emp.id)}" onclick="Activity.open(this.dataset.person)">🕒 История действий</button>
                   <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
@@ -3782,22 +3873,19 @@
           </section>
 
           <!-- Rules & Quizzes -->
+          ${Guide.editor()}
+          <section class="card-soft rounded-3xl p-4 space-y-2"><h2 class="font-extrabold">Обучение всей команды</h2><p class="text-xs">Выключенный здесь раздел закрыт всем. Индивидуальный доступ — в карточке сотрудника.</p>${trainingButtons()}</section>
           <button class="ug-btn" onclick="Guide.seed(this)">⚡ Загрузить стартовый набор кейсов UNIYA</button>
           <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <form onsubmit="addRule(event)" class="lg:col-span-5 card-soft rounded-3xl p-4 space-y-2.5 h-fit">
+            <form id="rule-form" onsubmit="addRule(event)" class="lg:col-span-5 card-soft rounded-3xl p-4 space-y-2.5 h-fit">
               <h3 class="text-sm font-extrabold text-[#14151A]">📜 Добавить вопрос по правилам</h3>
               <input id="rl-cat" required placeholder="Категория (напр. Касса)" class="w-full px-3 py-2 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs text-[#14151A]" />
               <input id="rl-title" required placeholder="Заголовок правила" class="w-full px-3 py-2 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs text-[#14151A]" />
               <textarea id="rl-thesis" required rows="2" placeholder="Короткий тезис..." class="w-full px-3 py-2 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs text-[#14151A]"></textarea>
               <input id="rl-q" required placeholder="Вопрос" class="w-full px-3 py-2 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs text-[#14151A]" />
-              <input id="rl-o1" required placeholder="Вариант 1" class="w-full px-3 py-2 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs text-[#14151A]" />
-              <input id="rl-o2" required placeholder="Вариант 2" class="w-full px-3 py-2 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs text-[#14151A]" />
-              <input id="rl-o3" required placeholder="Вариант 3" class="w-full px-3 py-2 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs text-[#14151A]" />
-              <select id="rl-c" class="w-full px-3 py-2 rounded-xl bg-[#F4F5F7] border border-slate-200 text-xs text-[#14151A]">
-                <option value="0">Верный: Вариант 1</option>
-                <option value="1">Верный: Вариант 2</option>
-                <option value="2">Верный: Вариант 3</option>
-              </select>
+              <p class="text-xs">Отметьте правильный ответ</p><div data-answers class="space-y-2">${ruleAnswers()}</div>
+              <details><summary>Кому доступно правило</summary><div data-recipients>${ruleAudience()}</div></details>
+              <button type="button" hidden data-cancel onclick="editRule('')">Отменить редактирование</button>
               <button type="submit" class="w-full py-2.5 rounded-full bg-[#F7CF46] hover:bg-[#F0C328] text-[#14151A] text-xs font-extrabold shadow-xs">Добавить правило</button>
             </form>
 
@@ -3809,7 +3897,10 @@
                     <div class="text-xs font-extrabold text-[#14151A]">${esc(r.title)}</div>
                     <div class="text-[11px] text-[#787D8A] mt-1">${esc(r.question)}</div>
                   </div>
-                  <button onclick="deleteRuleConfirm('${r.id}')" class="px-2.5 py-1 rounded-lg bg-[#FDF0F2] text-rose-600 text-[11px] font-bold shrink-0">Удалить</button>
+                  <div class="flex flex-col gap-1">
+                  <button class="ug-btn" data-id="${esc(r.id)}" onclick="editRule(this.dataset.id)">Изменить</button>
+                  <button class="ug-choice" aria-pressed="${r.enabled!==false}" data-id="${esc(r.id)}" onclick="toggleRule(this)">${r.enabled===false?'Выключено · включить':'Включено · выключить'}</button>
+                  <button data-id="${esc(r.id)}" onclick="deleteRuleConfirm(this.dataset.id)" class="px-2.5 py-1 rounded-lg bg-[#FDF0F2] text-rose-600 text-[11px] font-bold shrink-0">Удалить</button></div>
                 </div>
               `).join('')}
             </div>
